@@ -1,4 +1,5 @@
 import { quotesData } from '../data/quotes.js';
+import { MEGASTUDY_CATALOG } from '../data/megastudy.js';
 
 export const DAILY_GOAL_MINUTES = 600; // 10 hours
 export const SLOTS_PER_HOUR = 6; // 10-minute blocks
@@ -132,13 +133,17 @@ export function createInitialPlannerState() {
       targetDate: targetDefault,
       targetLabel: '개학일',
       dailyGoalMinutes: DAILY_GOAL_MINUTES,
-      streakGoalMinutes: 180, // 3시간 이상이면 스트릭 인정? Wait: user asked "목표 달성 시 스트릭 불꽃 카운트 증가" -> default 600, editable? Let's keep 600 as daily goal!
+      streakGoalMinutes: 180,
     },
     subjects: createDefaultSubjects(),
     days: {
       [today]: createEmptyDayData(),
     },
     checklist100: [], // array of checked day numbers 1..100
+    megastudy: {
+      teachers: MEGASTUDY_CATALOG,
+      progress: {},
+    },
     updatedAt: Date.now(),
   };
 }

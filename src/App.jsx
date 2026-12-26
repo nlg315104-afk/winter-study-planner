@@ -9,6 +9,7 @@ import {
   Trophy,
   Timer,
   Users,
+  GraduationCap,
 } from 'lucide-react';
 import Header from './components/Header.jsx';
 import CommentCard from './components/CommentCard.jsx';
@@ -18,6 +19,7 @@ import RewardsPanel from './components/RewardsPanel.jsx';
 import Timetable from './components/Timetable.jsx';
 import HundredDayGrid from './components/HundredDayGrid.jsx';
 import RankingPanel from './components/RankingPanel.jsx';
+import MegastudyPanel from './components/MegastudyPanel.jsx';
 import QuickStartModal from './components/QuickStartModal.jsx';
 import AuthModal from './components/AuthModal.jsx';
 import {
@@ -54,6 +56,7 @@ const TEN_MINUTES_SEC = 600;
 function mergeLoadedState(raw) {
   const base = createInitialPlannerState();
   if (!raw || typeof raw !== 'object') return base;
+  const rawMega = raw.megastudy && typeof raw.megastudy === 'object' ? raw.megastudy : null;
   return {
     ...base,
     ...raw,
@@ -61,6 +64,12 @@ function mergeLoadedState(raw) {
     subjects: Array.isArray(raw.subjects) && raw.subjects.length > 0 ? raw.subjects : base.subjects,
     days: raw.days && typeof raw.days === 'object' ? raw.days : base.days,
     checklist100: Array.isArray(raw.checklist100) ? raw.checklist100 : [],
+    megastudy: {
+      teachers: Array.isArray(rawMega?.teachers) && rawMega.teachers.length > 0
+        ? rawMega.teachers
+        : base.megastudy.teachers,
+      progress: rawMega?.progress && typeof rawMega.progress === 'object' ? rawMega.progress : {},
+    },
   };
 }
 
@@ -536,11 +545,20 @@ export default function App() {
     commitState(mergeLoadedState(parsed));
   };
 
+  const handleUpdateMegastudy = (updater) => {
+    commitState((prev) => {
+      const cur = prev.megastudy || { teachers: [], progress: {} };
+      const next = typeof updater === 'function' ? updater(cur) : updater;
+      return { ...prev, megastudy: next };
+    });
+  };
+
   const userDisplayId = user ? displayIdFromEmail(user.email) : '';
   const showHundred = activeTab === 'hundred';
   const showRanking = activeTab === 'ranking';
-  const showLeftColumn = !showHundred && !showRanking && (!isMobile || activeTab === 'planner');
-  const showRightColumn = !showHundred && !showRanking && (!isMobile || activeTab === 'timetable');
+  const showMegastudy = activeTab === 'megastudy';
+  const showLeftColumn = !showHundred && !showRanking && !showMegastudy && (!isMobile || activeTab === 'planner');
+  const showRightColumn = !showHundred && !showRanking && !showMegastudy && (!isMobile || activeTab === 'timetable');
   const timerActive = timerState.mode !== 'idle';
 
   return (
@@ -566,11 +584,19 @@ export default function App() {
         <nav className="desktop-tabs" aria-label="화면 전환">
           <button
             type="button"
-            className={`tab-pill ${!showHundred && !showRanking ? 'active' : ''}`}
+            className={`tab-pill ${!showHundred && !showRanking && !showMegastudy ? 'active' : ''}`}
             onClick={() => setActiveTab('planner')}
           >
             <LayoutGrid size={15} />
             오늘의 스터디 플래너
+          </button>
+          <button
+            type="button"
+            className={`tab-pill ${showMegastudy ? 'active' : ''}`}
+            onClick={() => setActiveTab('megastudy')}
+          >
+            <GraduationCap size={15} />
+            메가스터디
           </button>
           <button
             type="button"
@@ -591,7 +617,15 @@ export default function App() {
           </button>
         </nav>
 
-        {showRanking ? (
+        {showMegastudy ? (
+          <div style={{ marginTop: isMobile ? 14 : 0 }}>
+            <MegastudyPanel
+              activeDateKey={activeDateKey}
+              megastudyState={state.megastudy}
+              onUpdateMegastudy={handleUpdateMegastudy}
+            />
+          </div>
+        ) : showRanking ? (
           <div style={{ marginTop: isMobile ? 14 : 0 }}>
             <RankingPanel
               profiles={publicProfiles}
@@ -735,7 +769,7 @@ export default function App() {
           onClick={() => setActiveTab('planner')}
         >
           <BookOpen size={18} />
-          오늘의 플래너
+          플래너
         </button>
         <button
           type="button"
@@ -743,7 +777,15 @@ export default function App() {
           onClick={() => setActiveTab('timetable')}
         >
           <Clock size={18} />
-          타임테이블
+          시간표
+        </button>
+        <button
+          type="button"
+          className={`mobile-nav-btn ${activeTab === 'megastudy' ? 'active' : ''}`}
+          onClick={() => setActiveTab('megastudy')}
+        >
+          <GraduationCap size={18} />
+          메가
         </button>
         <button
           type="button"
