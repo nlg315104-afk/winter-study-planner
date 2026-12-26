@@ -1,15 +1,52 @@
-export const MEGASTUDY_SUBJECTS = ['수학', '국어', '영어', '통합사회', '통합과학', '한국사', '탐구', '기타'];
+export const MEGASTUDY_SUBJECTS = [
+  '국어',
+  '수학',
+  '영어',
+  '한국사',
+  '사회',
+  '과학',
+  '제2외국어/한문',
+  '대학별고사',
+  '기타',
+];
+
+const t = (id, name, subject, group, tagline, url = '', courses = []) => ({
+  id,
+  name,
+  subject,
+  group,
+  tagline,
+  url: url || `https://www.megastudy.net/teacher_v2/teacher_main.asp`,
+  courses,
+});
 
 /**
- * 메가스터디 실제 강좌 정보 기반 기본 카탈로그
+ * 메가스터디 전 영역 선생님 목록 (2026년 12월 기준)
  * - 현우진 시발점 공통수학1 (CHR_CD=52477), 공통수학2 (CHR_CD=52478): 실제 목차/교재쪽수/시간 수록
- * - 그 외 강좌는 사용자가 직접 강좌를 추가하거나 메가스터디 목차를 붙여넣어 즉시 생성 가능
+ * - 모든 선생님은 과목 영역별 필터 및 검색으로 즉시 찾을 수 있고, 강좌 추가/목차 붙여넣기 가능
  */
 export const MEGASTUDY_CATALOG = [
+  /* ==================== 국어 ==================== */
+  t('kr-kmc', '강민철', '국어', '수능', '있는 그대로의 수능 국어'),
+  t('kr-kdw', '김동욱', '국어', '수능', '반응하라! 국어 실력의 일취월장'),
+  t('kr-psj', '박석준', '국어', '수능', '수능 국어, 객관적 기준으로 일관된 풀이'),
+  t('kr-lwj', '이원준', '국어', '수능', '천재들의 사고법'),
+  t('kr-ksh', '김상훈', '국어', '수능', '수능 국어 본질을 통찰하는 힘'),
+  t('kr-jdo', '정담온', '국어', '수능', '너의 수능 국어, 내가 되게 한다!'),
+  t('kr-cih', '최인호', '국어', '수능', '배경지식, 암기 없이 1등급! 논리 국어'),
+  t('kr-yjy', '윤지영', '국어', '수능', '수능 국어, 윤:공하다'),
+  t('kr-ksk', '권선경', '국어', '내신 전문', '만점을 이끄는 열정 국어'),
+  t('kr-nyj', '나연진', '국어', '내신 전문', '채워줄게, 국어 자신감'),
+  t('kr-pjb', '박지빈', '국어', '내신 전문', '지금부터 빛나는 국어'),
+  t('kr-prn', '박리나', '국어', '내신 전문', '국어 성적 향상의 핵심 키워드'),
+  t('kr-jms', '주미선', '국어', '내신 전문', '1등급의 길, 선명한 국어'),
+
+  /* ==================== 수학 ==================== */
   {
     id: 'woojinmath',
     name: '현우진',
     subject: '수학',
+    group: '수능',
     tagline: '수학의 모든 순간',
     url: 'https://www.megastudy.net/teacher_v2/curriculum/curriculum.asp?tec_cd=woojinmath',
     courses: [
@@ -125,65 +162,145 @@ export const MEGASTUDY_CATALOG = [
           { no: 51, label: '51강', title: 'STEP UP - Theme 25~26 (완강)', page: 'p285~', duration: '1:23:33' },
         ],
       },
-      {
-        id: 'hwj-nobae-cm1',
-        step: '수학입문',
-        title: '현우진의 NOBAE - 공통수학1',
-        url: 'https://www.megastudy.net/teacher_v2/chr/lecture_detailview.asp?CHR_CD=52402&MAKE_FLG=1&tec_cd=woojinmath',
-        lectures: [],
-      },
-      {
-        id: 'hwj-sibal-alg',
-        step: '수능기초 / 내신',
-        title: '현우진의 시발점 - 대수',
-        url: 'https://www.megastudy.net/teacher_v2/chr/lecture_detailview.asp?CHR_CD=54079&tec_cd=woojinmath',
-        lectures: [],
-      },
-      {
-        id: 'hwj-sibal-calc1',
-        step: '수능기초 / 내신',
-        title: '현우진의 시발점 - 미적분Ⅰ',
-        url: 'https://www.megastudy.net/teacher_v2/chr/lecture_detailview.asp?CHR_CD=54647&tec_cd=woojinmath',
-        lectures: [],
-      },
-      {
-        id: 'hwj-neuron',
-        step: '실전개념',
-        title: '현우진의 뉴런 (대수 / 미적분Ⅰ / 확통)',
-        url: 'https://www.megastudy.net/teacher_v2/curriculum/curriculum.asp?tec_cd=woojinmath',
-        lectures: [],
-      },
-      {
-        id: 'hwj-subungam',
-        step: '기출분석',
-        title: '현우진의 수분감 (대수 / 미적분Ⅰ / 확통)',
-        url: 'https://www.megastudy.net/teacher_v2/curriculum/curriculum.asp?tec_cd=woojinmath',
-        lectures: [],
-      },
-      {
-        id: 'hwj-drill-zero',
-        step: '입문N제',
-        title: '현우진의 Drill ZERO',
-        url: 'https://www.megastudy.net/teacher_v2/curriculum/curriculum.asp?tec_cd=woojinmath',
-        lectures: [],
-      },
-      {
-        id: 'hwj-drill',
-        step: '고난도N제',
-        title: '현우진의 Drill',
-        url: 'https://www.megastudy.net/teacher_v2/curriculum/curriculum.asp?tec_cd=woojinmath',
-        lectures: [],
-      },
-      {
-        id: 'hwj-kc',
-        step: '실전모의고사',
-        title: '현우진의 Killing Camp',
-        url: 'https://www.megastudy.net/teacher_v2/curriculum/curriculum.asp?tec_cd=woojinmath',
-        lectures: [],
-      },
+      { id: 'hwj-nobae-cm1', step: '수학입문', title: '현우진의 NOBAE - 공통수학1', url: 'https://www.megastudy.net/teacher_v2/chr/lecture_detailview.asp?CHR_CD=52402&MAKE_FLG=1&tec_cd=woojinmath', lectures: [] },
+      { id: 'hwj-sibal-alg', step: '수능기초 / 내신', title: '현우진의 시발점 - 대수', url: 'https://www.megastudy.net/teacher_v2/chr/lecture_detailview.asp?CHR_CD=54079&tec_cd=woojinmath', lectures: [] },
+      { id: 'hwj-sibal-calc1', step: '수능기초 / 내신', title: '현우진의 시발점 - 미적분Ⅰ', url: 'https://www.megastudy.net/teacher_v2/chr/lecture_detailview.asp?CHR_CD=54647&tec_cd=woojinmath', lectures: [] },
+      { id: 'hwj-neuron', step: '실전개념', title: '현우진의 뉴런 (대수 / 미적분Ⅰ / 확통)', url: 'https://www.megastudy.net/teacher_v2/curriculum/curriculum.asp?tec_cd=woojinmath', lectures: [] },
+      { id: 'hwj-subungam', step: '기출분석', title: '현우진의 수분감 (대수 / 미적분Ⅰ / 확통)', url: 'https://www.megastudy.net/teacher_v2/curriculum/curriculum.asp?tec_cd=woojinmath', lectures: [] },
+      { id: 'hwj-drill-zero', step: '입문N제', title: '현우진의 Drill ZERO', url: 'https://www.megastudy.net/teacher_v2/curriculum/curriculum.asp?tec_cd=woojinmath', lectures: [] },
+      { id: 'hwj-drill', step: '고난도N제', title: '현우진의 Drill', url: 'https://www.megastudy.net/teacher_v2/curriculum/curriculum.asp?tec_cd=woojinmath', lectures: [] },
+      { id: 'hwj-kc', step: '실전모의고사', title: '현우진의 Killing Camp', url: 'https://www.megastudy.net/teacher_v2/curriculum/curriculum.asp?tec_cd=woojinmath', lectures: [] },
     ],
   },
+  t('ma-kkh', '김기현', '수학', '수능', '개념과 기출을 잇는 수학'),
+  t('ma-kse', '김성은', '수학', '수능', '수포자도 이해하는 무불개 수학'),
+  t('ma-ysj', '양승진', '수학', '수능', '평가원 기출 코드 분석'),
+  t('ma-kyc', '강영찬', '수학', '수능', '수능 수학'),
+  t('ma-mdh', '민동휘', '수학', '수능', '수능 수학'),
+  t('ma-lsh', '이승효', '수학', '수능', '일관된 풀이 수학'),
+  t('ma-esy', '엄소연', '수학', '수능', '수능 수학의 절대 기본값', 'https://www.megastudy.net/teacher_v2/main.asp?tec_cd=goatyeon'),
+  t('ma-jmr', '장미리', '수학', '내신 전문', '내신 수학'),
+  t('ma-hjm', '하정민', '수학', '내신 전문', '내신 수학'),
+  t('ma-csh', '차수호', '수학', '내신 전문', '내신 수학'),
+  t('ma-kje', '김재은', '수학', '내신 전문', '내신 수학'),
+  t('ma-khc', '김희창', '수학', '내신 전문', '내신 수학'),
+  t('ma-nhy', '남혜영', '수학', '내신 전문', '내신 수학'),
+  t('ma-ljh', '이지훈', '수학', '개념원리 전문', '개념원리 수학'),
+  t('ma-phs', '박한솔', '수학', '개념원리 전문', '개념원리 수학'),
+
+  /* ==================== 영어 ==================== */
+  t('en-jjs', '조정식', '영어', '수능', '믿어봐! 수능 영어'),
+  t('en-kjy', '김지영', '영어', '수능', 'V-올인원 영어'),
+  t('en-tto', '또선생', '영어', '수능', '헬스터디 영어'),
+  t('en-kkc', '김기철', '영어', '수능', '문장 해석의 원리'),
+  t('en-kkh', '김기훈', '영어', '수능', '천일문 영어'),
+  t('en-ksd', '김선덕', '영어', '수능', '수능 영어'),
+  t('en-ksh', '고수현', '영어', '수능', '전 유형 압축 영어'),
+  t('en-org', '오렌지', '영어', '수능', 'For Sure! 실전에 강한 영어', 'https://www.megastudy.net/teacher_v2/main.asp?tec_cd=orangewave1'),
+  t('en-kdy', '김동영', '영어', '단어암기', '논리 영단어 전문'),
+  t('en-lala', '라라', '영어', '듣기 / 내신', '영어 듣기 · 내신'),
+  t('en-kej', '김엄지', '영어', '내신 전문', '내신 영어'),
+  t('en-kbw', '김범우', '영어', '내신 전문', '내신 영어'),
+  t('en-ljm', '이정민', '영어', '내신 전문', '내신 영어'),
+  t('en-mw', '민우', '영어', '내신 전문', '내신 영어'),
+  t('en-lhs', '이혜승', '영어', '내신 전문', '내신 영어'),
+
+  /* ==================== 한국사 ==================== */
+  t('hi-ldj', '이다지', '한국사', '수능 / 내신', '이다지도 완벽한 한국사'),
+  t('hi-kjw', '김종웅', '한국사', '수능 / 내신', '반가웅 한국사 · 압축 특강', 'https://www.megastudy.net/mobile/smart/teacher/notice/notice_list.asp?idx=49590&tec_cd=mp1204&dom_cd=9'),
+  t('hi-kjh', '고종훈', '한국사', '수능 / 한능검', '절대 한국사 · 한능검 병행'),
+
+  /* ==================== 사회 ==================== */
+  t('so-ldj', '이다지', '사회', '수능 / 내신', '동아시아사 · 세계사'),
+  t('so-kji', '김종익', '사회', '수능', '생활과 윤리 · 윤리와 사상'),
+  t('so-ysh', '윤성훈', '사회', '수능', '사회·문화'),
+  t('so-kyt', '김용택', '사회', '수능', '정치와 법 · 사회·문화'),
+  t('so-ejk', '어준규', '사회', '수능', '생활과 윤리 · 윤리와 사상'),
+  t('so-lks', '이기상', '사회', '수능', '한국지리 · 세계지리'),
+  t('so-lha', '이한아', '사회', '수능', '사회탐구'),
+  t('so-wyh', '우영호', '사회', 'NEXtUS', '사회탐구'),
+  t('so-mj', '민정', '사회', 'NEXtUS', '한국지리 · 세계지리'),
+  t('so-yjj', '윤재준', '사회', 'NEXtUS', '사회탐구'),
+  t('so-cj', '최적', '사회', '수능', '정치와 법 · 사회·문화'),
+  t('so-kdh', '김도형', '사회', '내신 전문', '기분 좋은 사회, 통합사회', 'https://www.megastudy.net/teacher_v2/main.asp?tec_cd=sky5252kk'),
+  t('so-kjw', '김종웅', '사회', '내신 전문', '동아시아사 · 세계사 · 통합사회'),
+  t('so-kjh', '고종훈', '사회', '내신 전문', '동아시아사 · 세계사'),
+
+  /* ==================== 과학 ==================== */
+  t('sc-jp', '장풍', '과학', '수능 / 내신', '통합과학 · 지구과학'),
+  t('sc-bkb', '배기범', '과학', '수능', '물리학'),
+  t('sc-jhg', '정훈구', '과학', '수능', '화학'),
+  t('sc-bh', '백호', '과학', '수능', '생명과학'),
+  t('sc-ojh', '오지훈', '과학', '수능', '지구과학'),
+  t('sc-ksy', '고석용', '과학', '수능 / 내신', '화학 · 통합과학 베테랑', 'https://www.megastudy.net/teacher_v2/main.asp?tec_cd=kodori15th'),
+  t('sc-hjc', '한종철', '과학', '수능', '생명과학'),
+  t('sc-kmw', '강민웅', '과학', '수능', '물리학'),
+  t('sc-pjh', '박지향', '과학', '수능', '생명과학'),
+  t('sc-jwj', '정우정', '과학', '수능', '과학탐구'),
+  t('sc-hsj', '함석진', '과학', '수능', '지구과학'),
+  t('sc-ojs', '오준석', '과학', '내신 전문', '내신 과학'),
+  t('sc-wmr', '우마리아', '과학', '내신 전문', '내신 과학'),
+  t('sc-ksj', '김성재', '과학', '내신 / 수능', '물리학'),
+  t('sc-sjh', '손지호', '과학', '내신 전문', '내신 과학'),
+  t('sc-ldh', '이동휘', '과학', '내신 전문', '내신 과학'),
+  t('sc-ssh', '신승환', '과학', '내신 전문', '가장 맛있는 통합과학', 'https://www.megastudy.net/teacher_v2/main.asp?tec_cd=gch99709'),
+  t('sc-hmj', '황민준', '과학', '내신 전문', '내신 과학'),
+
+  /* ==================== 제2외국어 / 한문 ==================== */
+  t('fl-lso', '이선옥', '제2외국어/한문', '일본어', '일본어'),
+  t('fl-cys', '천예솔', '제2외국어/한문', '스페인어', '스페인어'),
+  t('fl-lys', '이윤석', '제2외국어/한문', '아랍어', '아랍어'),
+  t('fl-psj', '박수진', '제2외국어/한문', '중국어', '중국어'),
+  t('fl-jsr', '정수린', '제2외국어/한문', '프랑스어', '프랑스어'),
+  t('fl-yhs', '양훈식', '제2외국어/한문', '한문', '수능 한문 · 한자급수검정'),
+  t('fl-mbp', '민병필', '제2외국어/한문', '독일어', '독일어'),
+  t('fl-pasha', '빠샤', '제2외국어/한문', '러시아어', '러시아어'),
+  t('fl-hbn', '홍빛나', '제2외국어/한문', '베트남어', '베트남어'),
+
+  /* ==================== 대학별고사 ==================== */
+  t('ex-jjs', '장진석', '대학별고사', '언어 논·구술', '언어 논·구술'),
+  t('ex-pkh', '박기호', '대학별고사', '언어 논·구술', '언어 논·구술'),
+  t('ex-cih', '최인호', '대학별고사', '언어 논·구술', '언어 논·구술'),
+  t('ex-kjd', '김종두', '대학별고사', '수리 논·구술', '수리 논·구술'),
+  t('ex-team', 'TEAM논술', '대학별고사', '수리 논·구술', '수리 논·구술'),
+  t('ex-kjh', '김지훈', '대학별고사', '수리 논·구술', '수리 논·구술'),
+  t('ex-bke', '배기은', '대학별고사', '수리 논·구술', '수리 논·구술'),
+  t('ex-cwt', '최우택', '대학별고사', '과학 논·구술', '과학 논·구술'),
+  t('ex-kdr', '곽동령', '대학별고사', '사관학교/경찰대', '사관학교 · 경찰대'),
+  t('ex-lsm', '이승민', '대학별고사', '의대 MMI 면접', '의대 MMI 면접'),
+  t('ex-kjh2', '김종환', '대학별고사', '학습멘토', '학습멘토'),
 ];
+
+/**
+ * 저장된 선생님 목록과 최신 카탈로그를 병합 (사용자 커스텀 선생님·강좌는 그대로 유지)
+ */
+export function mergeMegastudyTeachers(savedTeachers) {
+  if (!Array.isArray(savedTeachers) || savedTeachers.length === 0) {
+    return MEGASTUDY_CATALOG;
+  }
+  const byId = new Map(savedTeachers.map((item) => [item.id, item]));
+  const merged = [];
+
+  for (const cat of MEGASTUDY_CATALOG) {
+    const existing = byId.get(cat.id);
+    if (existing) {
+      merged.push({
+        ...cat,
+        ...existing,
+        group: existing.group || cat.group,
+        courses: Array.isArray(existing.courses) && existing.courses.length > 0 ? existing.courses : cat.courses,
+      });
+      byId.delete(cat.id);
+    } else {
+      merged.push(cat);
+    }
+  }
+  // Keep user-created custom teachers
+  for (const custom of byId.values()) {
+    merged.push(custom);
+  }
+  return merged;
+}
 
 /**
  * 메가스터디 웹사이트 강의목차 표에서 복사한 텍스트를 줄 단위로 파싱해서
@@ -199,9 +316,7 @@ export function parseMegastudyLecturePaste(rawText) {
   let num = 1;
 
   for (const line of lines) {
-    // Skip obvious header lines
     if (/^(강의명|맛보기|교재|시간|OT\s+통강)/.test(line)) continue;
-    // Remove noise like "통강 맛보기" or trailing "완강"
     const cleaned = line
       .replace(/통강\s*맛보기/g, '')
       .replace(/▶\s*완강|▷\s*완강/g, '(완강)')
@@ -209,17 +324,14 @@ export function parseMegastudyLecturePaste(rawText) {
 
     if (!cleaned) continue;
 
-    // Extract time (e.g. 54:30 or 1:05:33)
     const timeMatch = cleaned.match(/(\d{1,2}:\d{2}(?::\d{2})?)$/);
     const duration = timeMatch ? timeMatch[1] : '';
     let rest = timeMatch ? cleaned.slice(0, timeMatch.index).trim() : cleaned;
 
-    // Extract page (e.g. p6~)
     const pageMatch = rest.match(/\s+(p\d+~?|-)$/i);
     const page = pageMatch ? pageMatch[1] : '';
     rest = pageMatch ? rest.slice(0, pageMatch.index).trim() : rest;
 
-    // Split by tab if copied straight from table
     if (rest.includes('\t')) {
       rest = rest.split('\t').map((s) => s.trim()).filter(Boolean)[0] || rest;
     }

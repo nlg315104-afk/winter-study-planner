@@ -51,6 +51,8 @@ import {
   requestNotificationPermission,
 } from './utils/sound.js';
 
+import { mergeMegastudyTeachers } from './data/megastudy.js';
+
 const TEN_MINUTES_SEC = 600;
 
 function mergeLoadedState(raw) {
@@ -65,9 +67,7 @@ function mergeLoadedState(raw) {
     days: raw.days && typeof raw.days === 'object' ? raw.days : base.days,
     checklist100: Array.isArray(raw.checklist100) ? raw.checklist100 : [],
     megastudy: {
-      teachers: Array.isArray(rawMega?.teachers) && rawMega.teachers.length > 0
-        ? rawMega.teachers
-        : base.megastudy.teachers,
+      teachers: mergeMegastudyTeachers(rawMega?.teachers),
       progress: rawMega?.progress && typeof rawMega.progress === 'object' ? rawMega.progress : {},
     },
   };

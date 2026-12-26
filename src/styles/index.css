@@ -1973,6 +1973,15 @@ select:focus-visible {
   flex-wrap: wrap;
 }
 
+.mega-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
 .mega-teacher-pills {
   display: flex;
   gap: 8px;

@@ -10,6 +10,7 @@ import {
   BookOpen,
   CalendarCheck,
   Clock,
+  Search,
 } from 'lucide-react';
 import {
   MEGASTUDY_SUBJECTS,
@@ -23,9 +24,12 @@ export default function MegastudyPanel({
 }) {
   const teachers = megastudyState?.teachers || [];
   const progressMap = megastudyState?.progress || {};
-  // progressMap[courseId] = { completed: { [lectureKey]: true }, watchedDates: { [lectureKey]: "YYYY-MM-DD" } }
 
-  const [selectedTeacherId, setSelectedTeacherId] = useState(() => teachers[0]?.id || null);
+  const [subjectFilter, setSubjectFilter] = useState('수학');
+  const [teacherSearch, setTeacherSearch] = useState('');
+  const [selectedTeacherId, setSelectedTeacherId] = useState(() =>
+    teachers.find((t) => t.id === 'woojinmath')?.id || teachers[0]?.id || null
+  );
   const [selectedCourseId, setSelectedCourseId] = useState(null);
   const [lectureFilter, setLectureFilter] = useState('all'); // 'all' | 'today' | 'remaining'
 
@@ -45,9 +49,24 @@ export default function MegastudyPanel({
   const [importPasteText, setImportPasteText] = useState('');
   const [importCount, setImportCount] = useState('20');
 
+  const filteredTeachers = useMemo(() => {
+    const q = teacherSearch.trim().toLowerCase();
+    return teachers.filter((t) => {
+      if (subjectFilter !== '전체' && t.subject !== subjectFilter) return false;
+      if (q) {
+        return (
+          (t.name || '').toLowerCase().includes(q) ||
+          (t.tagline || '').toLowerCase().includes(q) ||
+          (t.group || '').toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+  }, [teachers, subjectFilter, teacherSearch]);
+
   const selectedTeacher = useMemo(
-    () => teachers.find((t) => t.id === selectedTeacherId) || teachers[0] || null,
-    [teachers, selectedTeacherId]
+    () => teachers.find((t) => t.id === selectedTeacherId) || filteredTeachers[0] || teachers[0] || null,
+    [teachers, filteredTeachers, selectedTeacherId]
   );
 
   const selectedCourse = useMemo(() => {
@@ -512,8 +531,36 @@ export default function MegastudyPanel({
           </button>
         </div>
 
-        <div className="mega-teacher-pills">
-          {teachers.map((t) => (
+        <div className="mega-filter-bar">
+          <div className="tool-pills" style={{ flexWrap: 'wrap' }}>
+            {['전체', ...MEGASTUDY_SUBJECTS.filter((s) => s !== '기타')].map((subj) => {
+              const cnt = subj === '전체' ? teachers.length : teachers.filter((t) => t.subject === subj).length;
+              return (
+                <button
+                  key={subj}
+                  type="button"
+                  className={`tool-pill ${subjectFilter === subj ? 'active' : ''}`}
+                  onClick={() => setSubjectFilter(subj)}
+                >
+                  {subj} ({cnt})
+                </button>
+              );
+            })}
+          </div>
+          <div className="ranking-search-wrap" style={{ maxWidth: 260, minWidth: 180 }}>
+            <Search size={14} style={{ color: 'var(--text-muted)' }} />
+            <input
+              type="text"
+              className="ranking-search-input"
+              value={teacherSearch}
+              onChange={(e) => setTeacherSearch(e.target.value)}
+              placeholder="선생님 이름 검색"
+            />
+          </div>
+        </div>
+
+        <div className="mega-teacher-pills" style={{ maxHeight: 220, overflowY: 'auto', paddingRight: 4 }}>
+          {filteredTeachers.map((t) => (
             <button
               key={t.id}
               type="button"
@@ -523,11 +570,16 @@ export default function MegastudyPanel({
                 setSelectedCourseId(null);
               }}
             >
-              <span className="mega-subject-badge">{t.subject}</span>
+              <span className="mega-subject-badge">{t.group || t.subject}</span>
               <strong>{t.name}</strong>
-              <span className="section-sub">({(t.courses || []).length})</span>
+              {(t.courses || []).length > 0 && (
+                <span className="section-sub">({(t.courses || []).length})</span>
+              )}
             </button>
           ))}
+          {filteredTeachers.length === 0 && (
+            <span className="section-sub">일치하는 선생님이 없습니다. 위 [+ 선생님 추가]로 직접 추가할 수 있어요.</span>
+          )}
         </div>
 
         {showAddTeacher && (
