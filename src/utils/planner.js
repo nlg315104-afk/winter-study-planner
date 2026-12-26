@@ -1,5 +1,4 @@
 import { quotesData } from '../data/quotes.js';
-import { MEGASTUDY_CATALOG } from '../data/megastudy.js';
 
 export const DAILY_GOAL_MINUTES = 600; // 10 hours
 export const SLOTS_PER_HOUR = 6; // 10-minute blocks
@@ -140,10 +139,6 @@ export function createInitialPlannerState() {
       [today]: createEmptyDayData(),
     },
     checklist100: [], // array of checked day numbers 1..100
-    megastudy: {
-      teachers: MEGASTUDY_CATALOG,
-      progress: {},
-    },
     updatedAt: Date.now(),
   };
 }
