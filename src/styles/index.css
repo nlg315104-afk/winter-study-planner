@@ -1705,12 +1705,12 @@ select:focus-visible {
     right: 0;
     z-index: 45;
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     background: color-mix(in srgb, var(--surface) 94%, transparent);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
     border-top: 1px solid var(--border);
-    padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px));
   }
 
   .mobile-nav-btn {
@@ -1732,3 +1732,232 @@ select:focus-visible {
     background: var(--accent-soft);
   }
 }
+
+/* ---------- Ranking & Friend Study History ---------- */
+.ranking-card {
+  max-width: 860px;
+  margin: 0 auto;
+}
+
+.ranking-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.ranking-search-wrap {
+  flex: 1;
+  min-width: 220px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid var(--border);
+  background: var(--surface-2);
+  transition: border-color 0.15s ease;
+}
+
+.ranking-search-wrap:focus-within {
+  border-color: var(--accent);
+  background: var(--surface);
+}
+
+.ranking-search-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  font-size: 13px;
+  padding: 2px 0;
+}
+
+.ranking-search-input:focus {
+  outline: none;
+}
+
+.ranking-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ranking-row {
+  display: grid;
+  grid-template-columns: 38px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  transition: all 0.15s ease;
+}
+
+.ranking-row:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  transform: translateY(-1px);
+}
+
+.ranking-row.is-me {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.rank-badge {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 800;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+}
+
+.rank-badge.gold {
+  background: #fdecc0;
+  border-color: #e8c264;
+  color: #8f6310;
+}
+
+.rank-badge.silver {
+  background: #eaedf2;
+  border-color: #c3cbd6;
+  color: #4f5866;
+}
+
+.rank-badge.bronze {
+  background: #f5dfd1;
+  border-color: #d9a98b;
+  color: #7d4c2c;
+}
+
+.rank-user-info {
+  min-width: 0;
+}
+
+.rank-user-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14.5px;
+  color: var(--text);
+}
+
+.rank-me-badge {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.rank-user-sub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-top: 2px;
+  flex-wrap: wrap;
+}
+
+.rank-metrics {
+  text-align: right;
+}
+
+.rank-metric-primary {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--accent-text);
+}
+
+.rank-metric-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.ranking-detail-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.ranking-detail-identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ranking-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.ranking-detail-stats {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-top: 3px;
+}
+
+.ranking-detail-stats span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+}
+
+.ranking-date-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.ranking-day-total {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.recorded-date-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+

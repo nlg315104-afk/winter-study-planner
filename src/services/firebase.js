@@ -14,6 +14,8 @@ import {
   doc,
   setDoc,
   getDoc,
+  collection,
+  getDocs,
   onSnapshot,
   serverTimestamp,
 } from 'firebase/firestore';
@@ -217,6 +219,58 @@ export function subscribeUserPlanner(uid, onData, onError) {
       if (snap.exists()) {
         onData(snap.data()?.state || null, snap.data()?.updatedAt || 0);
       }
+    },
+    (err) => {
+      if (onError) onError(err);
+    }
+  );
+}
+
+export async function publishPublicProfile(uid, email, state, summary) {
+  const services = getFirebaseServices();
+  if (!services || !uid) return;
+  const displayId = displayIdFromEmail(email);
+  const ref = doc(services.db, 'publicProfiles', uid);
+  await setDoc(
+    ref,
+    {
+      uid,
+      displayId,
+      searchId: displayId.toLowerCase(),
+      todayDateKey: summary.todayDateKey,
+      todayMinutes: summary.todayMinutes,
+      totalMinutes: summary.totalMinutes,
+      totalXp: summary.totalXp,
+      level: summary.level,
+      streak: summary.streak,
+      checklistCount: summary.checklistCount,
+      subjects: state.subjects || [],
+      days: state.days || {},
+      checklist100: state.checklist100 || [],
+      updatedAt: Date.now(),
+      serverUpdatedAt: serverTimestamp(),
+    },
+    { merge: true }
+  );
+}
+
+export async function fetchAllPublicProfiles() {
+  const services = getFirebaseServices();
+  if (!services) return [];
+  const colRef = collection(services.db, 'publicProfiles');
+  const snap = await getDocs(colRef);
+  return snap.docs.map((d) => ({ uid: d.id, ...d.data() }));
+}
+
+export function subscribePublicProfiles(onData, onError) {
+  const services = getFirebaseServices();
+  if (!services) return () => {};
+  const colRef = collection(services.db, 'publicProfiles');
+  return onSnapshot(
+    colRef,
+    (snap) => {
+      const list = snap.docs.map((d) => ({ uid: d.id, ...d.data() }));
+      onData(list);
     },
     (err) => {
       if (onError) onError(err);

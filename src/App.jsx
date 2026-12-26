@@ -8,6 +8,7 @@ import {
   BookOpen,
   Trophy,
   Timer,
+  Users,
 } from 'lucide-react';
 import Header from './components/Header.jsx';
 import CommentCard from './components/CommentCard.jsx';
@@ -16,6 +17,7 @@ import TodoPanel from './components/TodoPanel.jsx';
 import RewardsPanel from './components/RewardsPanel.jsx';
 import Timetable from './components/Timetable.jsx';
 import HundredDayGrid from './components/HundredDayGrid.jsx';
+import RankingPanel from './components/RankingPanel.jsx';
 import QuickStartModal from './components/QuickStartModal.jsx';
 import AuthModal from './components/AuthModal.jsx';
 import {
@@ -37,6 +39,8 @@ import {
   fetchUserPlanner,
   saveUserPlanner,
   subscribeUserPlanner,
+  publishPublicProfile,
+  subscribePublicProfiles,
   displayIdFromEmail,
 } from './services/firebase.js';
 import {
@@ -91,6 +95,8 @@ export default function App() {
   const [configVersion, setConfigVersion] = useState(0);
   const [user, setUser] = useState(null);
   const [syncStatus, setSyncStatus] = useState('local'); // 'local' | 'syncing' | 'synced'
+  const [publicProfiles, setPublicProfiles] = useState([]);
+  const [rankingPermError, setRankingPermError] = useState(false);
   const applyingRemoteRef = useRef(false);
   const syncTimeoutRef = useRef(null);
 
@@ -135,9 +141,29 @@ export default function App() {
     return () => unsub && unsub();
   }, [configVersion]);
 
+  const buildPublicSummary = useCallback((st) => {
+    const validIds = new Set((st.subjects || []).map((s) => s.id));
+    const todayKey = toDateKey();
+    const todayMinutes = getDayTotalMinutes(st.days?.[todayKey], validIds);
+    const computed = computeStats(st, todayKey);
+    return {
+      todayDateKey: todayKey,
+      todayMinutes,
+      totalMinutes: computed.totalAllMinutes,
+      totalXp: computed.totalXp,
+      level: computed.level,
+      streak: computed.streak,
+      checklistCount: (st.checklist100 || []).length,
+    };
+  }, []);
+
   // Real-time Firestore listener when logged in
   useEffect(() => {
-    if (!user || !isFirebaseConfigured()) return undefined;
+    if (!user || !isFirebaseConfigured()) {
+      setPublicProfiles([]);
+      setRankingPermError(false);
+      return undefined;
+    }
     let cancelled = false;
     setSyncStatus('syncing');
 
@@ -145,14 +171,17 @@ export default function App() {
       .then((remote) => {
         if (cancelled) return;
         if (remote) {
+          const merged = mergeLoadedState(remote);
           applyingRemoteRef.current = true;
-          setState(mergeLoadedState(remote));
+          setState(merged);
+          publishPublicProfile(user.uid, user.email, merged, buildPublicSummary(merged)).catch(() => {});
           setTimeout(() => {
             applyingRemoteRef.current = false;
           }, 80);
         } else {
           // First time logging in: push current local state up to cloud
           saveUserPlanner(user.uid, state).catch(() => {});
+          publishPublicProfile(user.uid, user.email, state, buildPublicSummary(state)).catch(() => {});
         }
         setSyncStatus('synced');
       })
@@ -179,11 +208,24 @@ export default function App() {
       }
     );
 
+    const unsubProfiles = subscribePublicProfiles(
+      (list) => {
+        if (!cancelled) {
+          setPublicProfiles(list);
+          setRankingPermError(false);
+        }
+      },
+      () => {
+        if (!cancelled) setRankingPermError(true);
+      }
+    );
+
     return () => {
       cancelled = true;
       unsubSnap && unsubSnap();
+      unsubProfiles && unsubProfiles();
     };
-  }, [user, configVersion]);
+  }, [user, configVersion, buildPublicSummary]);
 
   // Debounced push to Firestore on local state mutations
   const commitState = useCallback(
@@ -196,14 +238,17 @@ export default function App() {
           if (syncTimeoutRef.current) clearTimeout(syncTimeoutRef.current);
           syncTimeoutRef.current = setTimeout(() => {
             saveUserPlanner(user.uid, stamped)
-              .then(() => setSyncStatus('synced'))
+              .then(() => {
+                publishPublicProfile(user.uid, user.email, stamped, buildPublicSummary(stamped)).catch(() => {});
+                setSyncStatus('synced');
+              })
               .catch(() => setSyncStatus('local'));
           }, 450);
         }
         return stamped;
       });
     },
-    [user]
+    [user, buildPublicSummary]
   );
 
   // Day helper
@@ -493,8 +538,9 @@ export default function App() {
 
   const userDisplayId = user ? displayIdFromEmail(user.email) : '';
   const showHundred = activeTab === 'hundred';
-  const showLeftColumn = !showHundred && (!isMobile || activeTab === 'planner');
-  const showRightColumn = !showHundred && (!isMobile || activeTab === 'timetable');
+  const showRanking = activeTab === 'ranking';
+  const showLeftColumn = !showHundred && !showRanking && (!isMobile || activeTab === 'planner');
+  const showRightColumn = !showHundred && !showRanking && (!isMobile || activeTab === 'timetable');
   const timerActive = timerState.mode !== 'idle';
 
   return (
@@ -520,7 +566,7 @@ export default function App() {
         <nav className="desktop-tabs" aria-label="화면 전환">
           <button
             type="button"
-            className={`tab-pill ${activeTab !== 'hundred' ? 'active' : ''}`}
+            className={`tab-pill ${!showHundred && !showRanking ? 'active' : ''}`}
             onClick={() => setActiveTab('planner')}
           >
             <LayoutGrid size={15} />
@@ -528,16 +574,34 @@ export default function App() {
           </button>
           <button
             type="button"
-            className={`tab-pill ${activeTab === 'hundred' ? 'active' : ''}`}
+            className={`tab-pill ${showHundred ? 'active' : ''}`}
             onClick={() => setActiveTab('hundred')}
           >
             <Trophy size={15} />
             100일 체크표
             <span className="tab-badge">{state.checklist100.length}/100</span>
           </button>
+          <button
+            type="button"
+            className={`tab-pill ${showRanking ? 'active' : ''}`}
+            onClick={() => setActiveTab('ranking')}
+          >
+            <Users size={15} />
+            순위 / 친구
+          </button>
         </nav>
 
-        {showHundred ? (
+        {showRanking ? (
+          <div style={{ marginTop: isMobile ? 14 : 0 }}>
+            <RankingPanel
+              profiles={publicProfiles}
+              currentUid={user?.uid || null}
+              isLoggedIn={Boolean(user)}
+              permissionError={rankingPermError}
+              onOpenAuth={() => setAuthModalOpen(true)}
+            />
+          </div>
+        ) : showHundred ? (
           <div style={{ marginTop: isMobile ? 14 : 0 }}>
             <HundredDayGrid
               checkedDays={state.checklist100}
@@ -687,7 +751,15 @@ export default function App() {
           onClick={() => setActiveTab('hundred')}
         >
           <Trophy size={18} />
-          100일 체크표
+          100일표
+        </button>
+        <button
+          type="button"
+          className={`mobile-nav-btn ${activeTab === 'ranking' ? 'active' : ''}`}
+          onClick={() => setActiveTab('ranking')}
+        >
+          <Users size={18} />
+          순위
         </button>
       </nav>
 
