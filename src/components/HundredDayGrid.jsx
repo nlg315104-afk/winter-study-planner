@@ -2,14 +2,17 @@ import React, { useState } from 'react';
 import { Check, Trophy } from 'lucide-react';
 import { quotesData } from '../data/quotes.js';
 
-export default function HundredDayGrid({ checkedDays, onToggleDay }) {
+export default function HundredDayGrid({ checkedDays, onToggleDay, quotes }) {
+  const quoteList = Array.isArray(quotes) && quotes.length > 0 ? quotes : quotesData;
   const [selectedNum, setSelectedNum] = useState(null);
   const checkedSet = new Set(checkedDays || []);
   const count = checkedSet.size;
   const pct = Math.round((count / 100) * 100);
 
   const previewQuote =
-    selectedNum !== null ? quotesData[selectedNum - 1] : quotesData[Math.min(count, 99)];
+    selectedNum !== null
+      ? quoteList[(selectedNum - 1) % quoteList.length]
+      : quoteList[Math.min(count, quoteList.length - 1)];
 
   return (
     <section className="card hundred-card" aria-label="100일 체크표">

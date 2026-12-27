@@ -46,6 +46,7 @@ import {
   publishPublicProfile,
   subscribePublicProfiles,
   subscribePasswordResetRequests,
+  subscribeAppConfig,
   displayIdFromEmail,
 } from './services/firebase.js';
 import {
@@ -107,8 +108,21 @@ export default function App() {
   const [rankingPermError, setRankingPermError] = useState(false);
   const [resetRequests, setResetRequests] = useState([]);
   const [resetPermError, setResetPermError] = useState(false);
+  const [appConfig, setAppConfig] = useState(null);
   const applyingRemoteRef = useRef(false);
   const syncTimeoutRef = useRef(null);
+
+  // Subscribe to global admin app config (notice banner, custom quotes, defaults)
+  useEffect(() => {
+    if (!isFirebaseConfigured()) return undefined;
+    const unsub = subscribeAppConfig(
+      (cfg) => {
+        setAppConfig(cfg);
+      },
+      () => {}
+    );
+    return () => unsub && unsub();
+  }, [configVersion]);
 
   useEffect(() => {
     const onResize = () => setIsMobile(window.innerWidth <= 767);
@@ -600,6 +614,12 @@ export default function App() {
         userDisplayId={userDisplayId}
       />
 
+      {appConfig?.noticeEnabled && appConfig?.noticeText && (
+        <div className="global-notice-bar" role="status">
+          <div className="container">{appConfig.noticeText}</div>
+        </div>
+      )}
+
       <main className="container">
         {/* Desktop / Tablet View Tabs */}
         <nav className="desktop-tabs" aria-label="화면 전환">
@@ -651,6 +671,7 @@ export default function App() {
               profiles={publicProfiles}
               resetRequests={resetRequests}
               permError={resetPermError}
+              appConfig={appConfig}
             />
           </div>
         ) : showRanking ? (
@@ -677,6 +698,7 @@ export default function App() {
             <HundredDayGrid
               checkedDays={state.checklist100}
               onToggleDay={handleToggle100Day}
+              quotes={appConfig?.customQuotes}
             />
           </div>
         ) : (
@@ -737,7 +759,7 @@ export default function App() {
 
             {showRightColumn && (
               <div className="right-column">
-                <CommentCard activeDateKey={activeDateKey} />
+                <CommentCard activeDateKey={activeDateKey} quotes={appConfig?.customQuotes} />
                 <Timetable
                   timetable={dayData.timetable}
                   subjects={state.subjects}

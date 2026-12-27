@@ -361,6 +361,84 @@ export async function deletePasswordResetRequest(reqId) {
   await deleteDoc(ref);
 }
 
+/* ---------- 관리자 전역 설정 & 사용자 데이터 편집 ---------- */
+
+export function subscribeAppConfig(onData, onError) {
+  const services = getFirebaseServices();
+  if (!services) return () => {};
+  const ref = doc(services.db, 'appConfig', 'global');
+  return onSnapshot(
+    ref,
+    (snap) => {
+      onData(snap.exists() ? snap.data() : null);
+    },
+    (err) => {
+      if (onError) onError(err);
+    }
+  );
+}
+
+export async function saveAppConfig(configPatch) {
+  const services = getFirebaseServices();
+  if (!services) throw new Error('Firebase가 연결되지 않았습니다.');
+  const ref = doc(services.db, 'appConfig', 'global');
+  await setDoc(
+    ref,
+    {
+      ...configPatch,
+      updatedAt: Date.now(),
+      serverUpdatedAt: serverTimestamp(),
+    },
+    { merge: true }
+  );
+}
+
+export async function adminUpdatePublicProfile(uid, patch) {
+  const services = getFirebaseServices();
+  if (!services || !uid) throw new Error('대상 사용자 UID가 없습니다.');
+  const ref = doc(services.db, 'publicProfiles', uid);
+  await setDoc(
+    ref,
+    {
+      ...patch,
+      updatedAt: Date.now(),
+      serverUpdatedAt: serverTimestamp(),
+    },
+    { merge: true }
+  );
+}
+
+export async function adminDeletePublicProfile(uid) {
+  const services = getFirebaseServices();
+  if (!services || !uid) return;
+  const ref = doc(services.db, 'publicProfiles', uid);
+  await deleteDoc(ref);
+}
+
+export async function adminFetchUserPlanner(uid) {
+  const services = getFirebaseServices();
+  if (!services || !uid) return null;
+  const ref = doc(services.db, 'planners', uid);
+  const snap = await getDoc(ref);
+  return snap.exists() ? snap.data()?.state || null : null;
+}
+
+export async function adminUpdateUserPlanner(uid, nextState) {
+  const services = getFirebaseServices();
+  if (!services || !uid) throw new Error('대상 사용자 UID가 없습니다.');
+  const ref = doc(services.db, 'planners', uid);
+  await setDoc(
+    ref,
+    {
+      ownerId: uid,
+      state: { ...nextState, updatedAt: Date.now() },
+      updatedAt: Date.now(),
+      serverUpdatedAt: serverTimestamp(),
+    },
+    { merge: true }
+  );
+}
+
 export function translateFirebaseAuthError(err) {
   const code = err?.code || '';
   switch (code) {

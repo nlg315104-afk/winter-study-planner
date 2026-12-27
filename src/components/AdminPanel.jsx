@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   ShieldCheck,
   Search,
@@ -9,29 +9,113 @@ import {
   ExternalLink,
   Clock,
   AlertCircle,
+  Pencil,
+  Save,
+  Plus,
+  RotateCcw,
+  Megaphone,
+  ArrowLeft,
+  Users,
+  Quote,
+  Settings,
 } from 'lucide-react';
 import {
   sendResetEmail,
   updatePasswordResetRequest,
   deletePasswordResetRequest,
+  saveAppConfig,
+  adminUpdatePublicProfile,
+  adminDeletePublicProfile,
+  adminFetchUserPlanner,
+  adminUpdateUserPlanner,
 } from '../services/firebase.js';
-import { formatMinutesHHMM } from '../utils/planner.js';
+import { THEME_PRESETS, SUBJECT_PALETTE } from '../data/themes.js';
+import { quotesData } from '../data/quotes.js';
+import {
+  TIMETABLE_HOURS,
+  formatHourLabel,
+  slotKey,
+  formatMinutesHHMM,
+  getDayTotalMinutes,
+  toDateKey,
+  createDefaultSubjects,
+} from '../utils/planner.js';
+import { getDisplayHandle } from '../utils/handle.js';
 
 export default function AdminPanel({
   profiles,
   resetRequests,
   permError,
+  appConfig,
 }) {
+  const [subTab, setSubTab] = useState('requests'); // 'requests' | 'users' | 'config' | 'quotes'
   const [search, setSearch] = useState('');
   const [copiedId, setCopiedId] = useState('');
   const [toast, setToast] = useState({ type: '', text: '' });
+  const [busy, setBusy] = useState(false);
+
+  // User full editor state
+  const [editingUid, setEditingUid] = useState(null);
+  const [editProfileDraft, setEditProfileDraft] = useState(null);
+  const [editPlannerState, setEditPlannerState] = useState(null);
+  const [editDateKey, setEditDateKey] = useState(() => toDateKey());
+  const [editSelectedSubId, setEditSelectedSubId] = useState('');
+  const [editNewTodo, setEditNewTodo] = useState('');
+
+  // Global App Config draft
+  const [cfgNoticeEnabled, setCfgNoticeEnabled] = useState(Boolean(appConfig?.noticeEnabled));
+  const [cfgNoticeText, setCfgNoticeText] = useState(appConfig?.noticeText || '');
+  const [cfgGoalMinutes, setCfgGoalMinutes] = useState(String(appConfig?.defaultGoalMinutes || 600));
+  const [cfgTargetLabel, setCfgTargetLabel] = useState(appConfig?.defaultTargetLabel || '개학일');
+  const [cfgTargetDate, setCfgTargetDate] = useState(appConfig?.defaultTargetDate || '2027-03-02');
+  const [cfgTheme, setCfgTheme] = useState(appConfig?.defaultTheme || 'pink');
+  const [cfgSubjects, setCfgSubjects] = useState(
+    Array.isArray(appConfig?.defaultSubjects) && appConfig.defaultSubjects.length > 0
+      ? appConfig.defaultSubjects
+      : createDefaultSubjects()
+  );
+
+  // Quotes editor draft
+  const [quoteSearch, setQuoteSearch] = useState('');
+  const [quotesDraft, setQuotesDraft] = useState(
+    Array.isArray(appConfig?.customQuotes) && appConfig.customQuotes.length > 0
+      ? appConfig.customQuotes
+      : quotesData
+  );
+  const [newQuoteText, setNewQuoteText] = useState('');
+  const [newQuoteAuthor, setNewQuoteAuthor] = useState('');
+  const [newQuoteCat, setNewQuoteCat] = useState('동기부여');
+
+  useEffect(() => {
+    if (!appConfig) return;
+    setCfgNoticeEnabled(Boolean(appConfig.noticeEnabled));
+    setCfgNoticeText(appConfig.noticeText || '');
+    setCfgGoalMinutes(String(appConfig.defaultGoalMinutes || 600));
+    setCfgTargetLabel(appConfig.defaultTargetLabel || '개학일');
+    setCfgTargetDate(appConfig.defaultTargetDate || '2027-03-02');
+    setCfgTheme(appConfig.defaultTheme || 'pink');
+    if (Array.isArray(appConfig.defaultSubjects) && appConfig.defaultSubjects.length > 0) {
+      setCfgSubjects(appConfig.defaultSubjects);
+    }
+    if (Array.isArray(appConfig.customQuotes) && appConfig.customQuotes.length > 0) {
+      setQuotesDraft(appConfig.customQuotes);
+    }
+  }, [appConfig]);
+
+  const showMsg = (type, text) => {
+    setToast({ type, text });
+    setTimeout(() => setToast((cur) => (cur.text === text ? { type: '', text: '' } : cur)), 4000);
+  };
 
   const filteredProfiles = useMemo(() => {
     const q = search.trim().toLowerCase();
     return [...(profiles || [])]
       .filter((p) => {
         if (!q) return true;
-        return (p.displayId || '').toLowerCase().includes(q);
+        return (
+          getDisplayHandle(p).toLowerCase().includes(q) ||
+          String(p.displayId || '').toLowerCase().includes(q)
+        );
       })
       .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
   }, [profiles, search]);
@@ -44,45 +128,387 @@ export default function AdminPanel({
     setTimeout(() => setCopiedId(''), 1400);
   };
 
-  const handleMarkDone = async (req) => {
+  const openUserEditor = async (profile) => {
+    setEditingUid(profile.uid);
+    setEditProfileDraft({
+      publicHandle: profile.publicHandle || '',
+      todayMinutes: String(profile.todayMinutes || 0),
+      totalMinutes: String(profile.totalMinutes || 0),
+      streak: String(profile.streak || 0),
+      checklistCount: String(profile.checklistCount || 0),
+    });
+    setEditDateKey(profile.todayDateKey || toDateKey());
+    const fallbackState = {
+      subjects: Array.isArray(profile.subjects) ? profile.subjects : createDefaultSubjects(),
+      days: profile.days || {},
+      checklist100: Array.isArray(profile.checklist100) ? profile.checklist100 : [],
+      settings: { publicHandle: profile.publicHandle || '' },
+    };
+    setEditPlannerState(fallbackState);
+    setEditSelectedSubId(fallbackState.subjects[0]?.id || '');
+
     try {
-      const nextStatus = req.status === 'done' ? 'pending' : 'done';
-      await updatePasswordResetRequest(req.id, { status: nextStatus });
-      setToast({
-        type: 'success',
-        text: nextStatus === 'done' ? `${req.displayId} 요청을 처리 완료로 표시했습니다.` : '요청을 다시 대기 상태로 변경했습니다.',
+      const full = await adminFetchUserPlanner(profile.uid);
+      if (full) {
+        setEditPlannerState(full);
+        if (full.subjects?.[0]?.id) setEditSelectedSubId(full.subjects[0].id);
+      }
+    } catch {
+      // Fallback to publicProfile snapshot if rules aren't updated yet
+    }
+  };
+
+  const handleSaveUserEdit = async () => {
+    if (!editingUid || !editProfileDraft || !editPlannerState) return;
+    setBusy(true);
+    try {
+      const nextHandle = editProfileDraft.publicHandle.trim();
+      const nextPlanner = {
+        ...editPlannerState,
+        settings: { ...(editPlannerState.settings || {}), publicHandle: nextHandle },
+      };
+
+      await adminUpdateUserPlanner(editingUid, nextPlanner);
+      await adminUpdatePublicProfile(editingUid, {
+        publicHandle: nextHandle,
+        handleLower: nextHandle.toLowerCase(),
+        displayId: nextHandle || editProfileDraft.publicHandle,
+        searchId: nextHandle.toLowerCase(),
+        todayMinutes: Math.max(0, parseInt(editProfileDraft.todayMinutes, 10) || 0),
+        totalMinutes: Math.max(0, parseInt(editProfileDraft.totalMinutes, 10) || 0),
+        streak: Math.max(0, parseInt(editProfileDraft.streak, 10) || 0),
+        checklistCount: Math.max(0, Math.min(100, parseInt(editProfileDraft.checklistCount, 10) || 0)),
+        subjects: nextPlanner.subjects || [],
+        days: nextPlanner.days || {},
+        checklist100: nextPlanner.checklist100 || [],
       });
+
+      showMsg('success', '사용자 데이터와 순위 정보를 저장했습니다!');
+      setEditingUid(null);
     } catch (err) {
-      setToast({ type: 'error', text: err?.message || '상태 변경 중 오류가 발생했습니다.' });
+      showMsg('error', err?.message || '저장 실패: Firestore 규칙을 최신 버전으로 게시해주세요.');
+    } finally {
+      setBusy(false);
     }
   };
 
-  const handleDeleteReq = async (reqId) => {
+  const handleDeletePublicProfile = async (uid, label) => {
+    if (!window.confirm(`${label} 사용자를 순위표에서 삭제할까요?`)) return;
     try {
-      await deletePasswordResetRequest(reqId);
-      setToast({ type: 'info', text: '요청이 삭제되었습니다.' });
+      await adminDeletePublicProfile(uid);
+      showMsg('info', `${label} 공개 프로필을 삭제했습니다.`);
+      if (editingUid === uid) setEditingUid(null);
     } catch (err) {
-      setToast({ type: 'error', text: err?.message || '삭제 중 오류가 발생했습니다.' });
+      showMsg('error', err?.message || '삭제 중 오류가 발생했습니다.');
     }
   };
 
-  const handleSendEmail = async (email) => {
+  const handleSaveGlobalConfig = async (e) => {
+    e.preventDefault();
+    setBusy(true);
     try {
-      await sendResetEmail(email);
-      setToast({ type: 'success', text: `${email} 주소로 비밀번호 재설정 메일을 발송했습니다.` });
+      await saveAppConfig({
+        noticeEnabled: cfgNoticeEnabled,
+        noticeText: cfgNoticeText.trim(),
+        defaultGoalMinutes: Math.max(60, Math.min(1260, parseInt(cfgGoalMinutes, 10) || 600)),
+        defaultTargetLabel: cfgTargetLabel.trim() || '개학일',
+        defaultTargetDate: cfgTargetDate || '2027-03-02',
+        defaultTheme: cfgTheme,
+        defaultSubjects: cfgSubjects,
+      });
+      showMsg('success', '앱 전역 설정 및 공지 배너가 저장되어 모든 사용자에게 반영되었습니다!');
     } catch (err) {
-      setToast({ type: 'error', text: err?.message || '재설정 메일 발송에 실패했습니다.' });
+      showMsg('error', err?.message || '전역 설정 저장 실패: Firestore 규칙을 확인해주세요.');
+    } finally {
+      setBusy(false);
     }
   };
+
+  const handleSaveQuotes = async () => {
+    setBusy(true);
+    try {
+      await saveAppConfig({ customQuotes: quotesDraft });
+      showMsg('success', `총 ${quotesDraft.length}개 명언이 저장되어 모든 사용자에게 반영되었습니다!`);
+    } catch (err) {
+      showMsg('error', err?.message || '명언 저장 실패: Firestore 규칙을 확인해주세요.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleAddQuote = () => {
+    if (!newQuoteText.trim()) return;
+    const nextId = quotesDraft.length + 1;
+    setQuotesDraft((prev) => [
+      {
+        id: Date.now(),
+        no: `No.${String(nextId).padStart(3, '0')}`,
+        category: newQuoteCat.trim() || '동기부여',
+        text: newQuoteText.trim(),
+        author: newQuoteAuthor.trim() || '관리자',
+      },
+      ...prev,
+    ]);
+    setNewQuoteText('');
+    setNewQuoteAuthor('');
+  };
+
+  const filteredQuotes = useMemo(() => {
+    const q = quoteSearch.trim().toLowerCase();
+    if (!q) return quotesDraft.slice(0, 30);
+    return quotesDraft.filter(
+      (item) =>
+        item.text.toLowerCase().includes(q) ||
+        item.author.toLowerCase().includes(q) ||
+        item.no.toLowerCase().includes(q)
+    );
+  }, [quotesDraft, quoteSearch]);
+
+  // ---------- User Detail Full Editor ----------
+  if (editingUid && editProfileDraft && editPlannerState) {
+    const editDay = editPlannerState.days?.[editDateKey] || { timetable: {}, todos: [] };
+    const editSubs = editPlannerState.subjects || [];
+    const subMap = Object.fromEntries(editSubs.map((s) => [s.id, s]));
+    const dayMins = getDayTotalMinutes(editDay);
+
+    const toggleEditSlot = (k) => {
+      setEditPlannerState((prev) => {
+        const curDay = prev.days?.[editDateKey] || { timetable: {}, todos: [] };
+        const nextTt = { ...(curDay.timetable || {}) };
+        if (nextTt[k] && nextTt[k] === editSelectedSubId) delete nextTt[k];
+        else if (editSelectedSubId) nextTt[k] = editSelectedSubId;
+        return {
+          ...prev,
+          days: { ...(prev.days || {}), [editDateKey]: { ...curDay, timetable: nextTt } },
+        };
+      });
+    };
+
+    const addEditTodo = () => {
+      const txt = editNewTodo.trim();
+      if (!txt) return;
+      setEditPlannerState((prev) => {
+        const curDay = prev.days?.[editDateKey] || { timetable: {}, todos: [] };
+        return {
+          ...prev,
+          days: {
+            ...(prev.days || {}),
+            [editDateKey]: {
+              ...curDay,
+              todos: [...(curDay.todos || []), { id: `t_${Date.now()}`, text: txt, subjectId: editSelectedSubId, done: false }],
+            },
+          },
+        };
+      });
+      setEditNewTodo('');
+    };
+
+    return (
+      <div className="mega-container">
+        <section className="card" style={{ marginBottom: 16 }}>
+          <div className="card-header">
+            <button type="button" className="btn-secondary" onClick={() => setEditingUid(null)}>
+              <ArrowLeft size={15} />
+              사용자 목록으로
+            </button>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button
+                type="button"
+                className="btn-danger"
+                onClick={() => handleDeletePublicProfile(editingUid, editProfileDraft.publicHandle || '사용자')}
+              >
+                <Trash2 size={14} />
+                순위표에서 삭제
+              </button>
+              <button type="button" className="btn-primary" disabled={busy} onClick={handleSaveUserEdit}>
+                <Save size={14} />
+                {busy ? '저장 중...' : '변경사항 저장'}
+              </button>
+            </div>
+          </div>
+
+          <div className="admin-edit-grid">
+            <div className="form-field">
+              <label>노출 아이디</label>
+              <input
+                type="text"
+                className="text-input"
+                value={editProfileDraft.publicHandle}
+                onChange={(e) => setEditProfileDraft((p) => ({ ...p, publicHandle: e.target.value }))}
+              />
+            </div>
+            <div className="form-field">
+              <label>오늘 순공 (분)</label>
+              <input
+                type="number"
+                className="text-input"
+                value={editProfileDraft.todayMinutes}
+                onChange={(e) => setEditProfileDraft((p) => ({ ...p, todayMinutes: e.target.value }))}
+              />
+            </div>
+            <div className="form-field">
+              <label>누적 순공 (분)</label>
+              <input
+                type="number"
+                className="text-input"
+                value={editProfileDraft.totalMinutes}
+                onChange={(e) => setEditProfileDraft((p) => ({ ...p, totalMinutes: e.target.value }))}
+              />
+            </div>
+            <div className="form-field">
+              <label>스트릭 (일)</label>
+              <input
+                type="number"
+                className="text-input"
+                value={editProfileDraft.streak}
+                onChange={(e) => setEditProfileDraft((p) => ({ ...p, streak: e.target.value }))}
+              />
+            </div>
+            <div className="form-field">
+              <label>100일 체크 수</label>
+              <input
+                type="number"
+                min="0"
+                max="100"
+                className="text-input"
+                value={editProfileDraft.checklistCount}
+                onChange={(e) => setEditProfileDraft((p) => ({ ...p, checklistCount: e.target.value }))}
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* Edit User Day Data */}
+        <section className="card">
+          <div className="card-header" style={{ flexWrap: 'wrap' }}>
+            <span className="section-label">날짜별 구성요소 편집 ({editDateKey}) · {formatMinutesHHMM(dayMins)}</span>
+            <input
+              type="date"
+              className="text-input"
+              style={{ maxWidth: 165 }}
+              value={editDateKey}
+              onChange={(e) => e.target.value && setEditDateKey(e.target.value)}
+            />
+          </div>
+
+          <div className="tool-pills" style={{ marginBottom: 12, flexWrap: 'wrap' }}>
+            {editSubs.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                className={`tool-pill ${editSelectedSubId === s.id ? 'active' : ''}`}
+                onClick={() => setEditSelectedSubId(s.id)}
+              >
+                <span style={{ width: 9, height: 9, borderRadius: 2, backgroundColor: s.color }} />
+                {s.name}
+              </button>
+            ))}
+          </div>
+
+          <div className="planner-spread">
+            <div>
+              <p className="section-sub" style={{ fontWeight: 700, margin: '0 0 6px' }}>TO-DO 목록 편집</p>
+              <div className="todo-add-form">
+                <input
+                  type="text"
+                  className="text-input"
+                  value={editNewTodo}
+                  onChange={(e) => setEditNewTodo(e.target.value)}
+                  placeholder="할 일 추가"
+                />
+                <button type="button" className="btn-primary" onClick={addEditTodo}>
+                  <Plus size={14} />
+                </button>
+              </div>
+              <div className="ranking-list">
+                {(editDay.todos || []).map((t) => (
+                  <div key={t.id} className="todo-item">
+                    <button
+                      type="button"
+                      className={`todo-check ${t.done ? 'done' : ''}`}
+                      onClick={() => {
+                        setEditPlannerState((prev) => {
+                          const curDay = prev.days?.[editDateKey] || { timetable: {}, todos: [] };
+                          return {
+                            ...prev,
+                            days: {
+                              ...(prev.days || {}),
+                              [editDateKey]: {
+                                ...curDay,
+                                todos: (curDay.todos || []).map((x) =>
+                                  x.id === t.id ? { ...x, done: !x.done } : x
+                                ),
+                              },
+                            },
+                          };
+                        });
+                      }}
+                    >
+                      {t.done && <Check size={12} strokeWidth={3} />}
+                    </button>
+                    <span className={`todo-text ${t.done ? 'done' : ''}`}>{t.text}</span>
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      onClick={() => {
+                        setEditPlannerState((prev) => {
+                          const curDay = prev.days?.[editDateKey] || { timetable: {}, todos: [] };
+                          return {
+                            ...prev,
+                            days: {
+                              ...(prev.days || {}),
+                              [editDateKey]: {
+                                ...curDay,
+                                todos: (curDay.todos || []).filter((x) => x.id !== t.id),
+                              },
+                            },
+                          };
+                        });
+                      }}
+                    >
+                      <Trash2 size={13} style={{ color: 'var(--danger)' }} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <p className="section-sub" style={{ fontWeight: 700, margin: '0 0 6px' }}>타임테이블 편집 (클릭으로 칠하기/지우기)</p>
+              <div className="timetable-grid" style={{ maxHeight: 420, overflowY: 'auto' }}>
+                {TIMETABLE_HOURS.map((h) => (
+                  <div key={h} className="timetable-row">
+                    <div className="hour-label">{formatHourLabel(h)}</div>
+                    {[0, 1, 2, 3, 4, 5].map((i) => {
+                      const k = slotKey(h, i);
+                      const sub = subMap[editDay.timetable?.[k]];
+                      return (
+                        <div
+                          key={k}
+                          className={`slot-cell ${sub ? 'filled' : ''}`}
+                          style={sub ? { backgroundColor: sub.color } : undefined}
+                          onClick={() => toggleEditSlot(k)}
+                        />
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div className="mega-container">
-      {/* Security Notice */}
-      <section className="card" style={{ marginBottom: 16 }}>
-        <div className="card-header" style={{ marginBottom: 8 }}>
+      {/* Header */}
+      <section className="card" style={{ marginBottom: 14 }}>
+        <div className="card-header" style={{ marginBottom: 10 }}>
           <div className="card-title-group">
             <ShieldCheck size={18} style={{ color: 'var(--accent-text)' }} />
-            <span className="section-label">ADMIN · 관리자 계정 관리</span>
+            <span className="section-label">ADMIN · 관리자 전체 편집 센터</span>
           </div>
           <a
             href="https://console.firebase.google.com/project/study-planner-5cf67/authentication/users"
@@ -92,12 +518,42 @@ export default function AdminPanel({
             style={{ textDecoration: 'none' }}
           >
             <ExternalLink size={12} />
-            Firebase 사용자 관리 열기
+            Firebase 사용자 관리
           </a>
         </div>
-        <div className="alert-box info">
-          <AlertCircle size={14} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 6 }} />
-          보안상 모든 사용자의 <strong>비밀번호는 암호화되어 저장</strong>되므로 관리자라도 원래 비밀번호를 직접 열람할 수는 없습니다. 대신 여기서 <strong>아이디 확인</strong>과 <strong>비밀번호 재설정 요청 처리 / 재설정 메일 발송</strong>을 할 수 있습니다.
+
+        <div className="modal-tabs" style={{ marginBottom: 0 }}>
+          <button
+            type="button"
+            className={`modal-tab ${subTab === 'requests' ? 'active' : ''}`}
+            onClick={() => setSubTab('requests')}
+          >
+            요청 ({pendingCount})
+          </button>
+          <button
+            type="button"
+            className={`modal-tab ${subTab === 'users' ? 'active' : ''}`}
+            onClick={() => setSubTab('users')}
+          >
+            <Users size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} />
+            사용자 편집
+          </button>
+          <button
+            type="button"
+            className={`modal-tab ${subTab === 'config' ? 'active' : ''}`}
+            onClick={() => setSubTab('config')}
+          >
+            <Settings size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} />
+            앱 설정·공지
+          </button>
+          <button
+            type="button"
+            className={`modal-tab ${subTab === 'quotes' ? 'active' : ''}`}
+            onClick={() => setSubTab('quotes')}
+          >
+            <Quote size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} />
+            명언 편집
+          </button>
         </div>
       </section>
 
@@ -109,140 +565,383 @@ export default function AdminPanel({
 
       {permError && (
         <div className="alert-box error" style={{ marginBottom: 14 }}>
-          재설정 요청 읽기 권한이 필요합니다. Firebase 콘솔 → Firestore Database → 규칙(Rules)에 최신 `firestore.rules`를 적용해 주세요.
+          <AlertCircle size={14} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 6 }} />
+          관리자 편집 권한을 쓰려면 Firebase 콘솔 → Firestore Database → 규칙(Rules)에 최신 `firestore.rules`를 게시해 주세요.
         </div>
       )}
 
-      {/* Password Reset Requests */}
-      <section className="card" style={{ marginBottom: 16 }}>
-        <div className="card-header">
-          <span className="section-label">비밀번호 재설정 요청 ({pendingCount}건 대기)</span>
-        </div>
-
-        {(resetRequests || []).length === 0 ? (
-          <div className="empty-hint">현재 들어온 비밀번호 재설정 요청이 없습니다.</div>
-        ) : (
-          <div className="ranking-list">
-            {(resetRequests || []).map((req) => {
-              const isDone = req.status === 'done';
-              const isRealEmail =
-                req.email && !String(req.email).endsWith('@planner.winter.local') && String(req.email).includes('@');
-              return (
-                <div
-                  key={req.id}
-                  className="mega-lecture-row"
-                  style={{
-                    opacity: isDone ? 0.65 : 1,
-                    borderColor: isDone ? 'var(--border)' : 'var(--accent)',
-                    background: isDone ? 'var(--surface-2)' : 'var(--accent-soft)',
-                  }}
-                >
-                  <button
-                    type="button"
-                    className={`todo-check ${isDone ? 'done' : ''}`}
-                    onClick={() => handleMarkDone(req)}
-                    title={isDone ? '대기 상태로 되돌리기' : '처리 완료로 표시'}
+      {/* TAB 1: Reset Requests */}
+      {subTab === 'requests' && (
+        <section className="card">
+          <div className="card-header">
+            <span className="section-label">비밀번호 재설정 요청 ({pendingCount}건 대기)</span>
+          </div>
+          {(resetRequests || []).length === 0 ? (
+            <div className="empty-hint">현재 들어온 비밀번호 재설정 요청이 없습니다.</div>
+          ) : (
+            <div className="ranking-list">
+              {(resetRequests || []).map((req) => {
+                const isDone = req.status === 'done';
+                const isRealEmail =
+                  req.email && !String(req.email).endsWith('@planner.winter.local') && String(req.email).includes('@');
+                return (
+                  <div
+                    key={req.id}
+                    className="mega-lecture-row"
+                    style={{
+                      opacity: isDone ? 0.65 : 1,
+                      borderColor: isDone ? 'var(--border)' : 'var(--accent)',
+                      background: isDone ? 'var(--surface-2)' : 'var(--accent-soft)',
+                    }}
                   >
-                    {isDone && <Check size={13} strokeWidth={3} />}
-                  </button>
-
-                  <div className="mega-lecture-main">
-                    <div className="mega-lecture-title-line">
-                      <strong style={{ fontSize: 13.5 }}>{req.displayId}</strong>
-                      <span className="quote-no">{isDone ? '처리 완료' : '대기 중'}</span>
-                    </div>
-                    <div className="mega-lec-meta" style={{ flexWrap: 'wrap' }}>
-                      <span><Clock size={10} /> {req.createdAt ? new Date(req.createdAt).toLocaleString('ko-KR') : '-'}</span>
-                      {req.note && <span>메모: {req.note}</span>}
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                     <button
                       type="button"
-                      className="tool-pill"
-                      onClick={() => copyText(req.displayId, `req-${req.id}`)}
+                      className={`todo-check ${isDone ? 'done' : ''}`}
+                      onClick={async () => {
+                        await updatePasswordResetRequest(req.id, { status: isDone ? 'pending' : 'done' });
+                        showMsg('success', '요청 상태를 변경했습니다.');
+                      }}
                     >
-                      {copiedId === `req-${req.id}` ? <Check size={12} /> : <Copy size={12} />}
-                      {copiedId === `req-${req.id}` ? '복사됨' : '아이디'}
+                      {isDone && <Check size={13} strokeWidth={3} />}
                     </button>
-                    {isRealEmail && (
+                    <div className="mega-lecture-main">
+                      <div className="mega-lecture-title-line">
+                        <strong style={{ fontSize: 13.5 }}>{req.displayId}</strong>
+                        <span className="quote-no">{isDone ? '처리 완료' : '대기 중'}</span>
+                      </div>
+                      <div className="mega-lec-meta" style={{ flexWrap: 'wrap' }}>
+                        <span><Clock size={10} /> {req.createdAt ? new Date(req.createdAt).toLocaleString('ko-KR') : '-'}</span>
+                        {req.note && <span>메모: {req.note}</span>}
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                      <button type="button" className="tool-pill" onClick={() => copyText(req.displayId, `req-${req.id}`)}>
+                        {copiedId === `req-${req.id}` ? <Check size={12} /> : <Copy size={12} />}
+                        아이디
+                      </button>
+                      {isRealEmail && (
+                        <button
+                          type="button"
+                          className="tool-pill active"
+                          onClick={async () => {
+                            try {
+                              await sendResetEmail(req.email);
+                              showMsg('success', `${req.email} 로 재설정 메일을 보냈습니다.`);
+                            } catch (err) {
+                              showMsg('error', err?.message || '발송 실패');
+                            }
+                          }}
+                        >
+                          <Mail size={12} />
+                          메일
+                        </button>
+                      )}
                       <button
                         type="button"
-                        className="tool-pill active"
-                        onClick={() => handleSendEmail(req.email)}
+                        className="icon-btn"
+                        onClick={async () => {
+                          await deletePasswordResetRequest(req.id);
+                          showMsg('info', '요청을 삭제했습니다.');
+                        }}
                       >
-                        <Mail size={12} />
-                        메일 발송
+                        <Trash2 size={13} style={{ color: 'var(--danger)' }} />
                       </button>
-                    )}
-                    <button
-                      type="button"
-                      className="icon-btn"
-                      onClick={() => handleDeleteReq(req.id)}
-                      aria-label="요청 삭제"
-                      style={{ width: 26, height: 26 }}
-                    >
-                      <Trash2 size={13} style={{ color: 'var(--danger)' }} />
-                    </button>
+                    </div>
                   </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
 
-      {/* Registered Users List */}
-      <section className="card">
-        <div className="card-header">
-          <span className="section-label">전체 사용자 아이디 목록 ({profiles?.length || 0}명)</span>
-          <div className="ranking-search-wrap" style={{ maxWidth: 240, minWidth: 160 }}>
+      {/* TAB 2: Users Full Editor */}
+      {subTab === 'users' && (
+        <section className="card">
+          <div className="card-header">
+            <span className="section-label">전체 사용자 ({profiles?.length || 0}명)</span>
+            <div className="ranking-search-wrap" style={{ maxWidth: 240, minWidth: 160 }}>
+              <Search size={14} style={{ color: 'var(--text-muted)' }} />
+              <input
+                type="text"
+                className="ranking-search-input"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="노출 아이디 검색"
+              />
+            </div>
+          </div>
+
+          {filteredProfiles.length === 0 ? (
+            <div className="empty-hint">일치하는 사용자가 없습니다.</div>
+          ) : (
+            <div className="ranking-list">
+              {filteredProfiles.map((p) => {
+                const h = getDisplayHandle(p);
+                return (
+                  <div key={p.uid} className="mega-lecture-row">
+                    <span className="ranking-avatar" style={{ width: 32, height: 32, fontSize: 14 }}>
+                      {h.slice(0, 1).toUpperCase()}
+                    </span>
+                    <div className="mega-lecture-main">
+                      <div className="mega-lecture-title-line">
+                        <strong style={{ fontSize: 13.5 }}>{h}</strong>
+                      </div>
+                      <div className="mega-lec-meta">
+                        <span>누적 {formatMinutesHHMM(p.totalMinutes || 0)}</span>
+                        <span>·</span>
+                        <span>스트릭 {p.streak || 0}일</span>
+                        <span>·</span>
+                        <span>100일표 {p.checklistCount || 0}/100</span>
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', gap: 5 }}>
+                      <button type="button" className="tool-pill active" onClick={() => openUserEditor(p)}>
+                        <Pencil size={12} />
+                        편집
+                      </button>
+                      <button type="button" className="tool-pill" onClick={() => copyText(h, `u-${p.uid}`)}>
+                        {copiedId === `u-${p.uid}` ? <Check size={12} /> : <Copy size={12} />}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* TAB 3: Global App Config & Notice Banner */}
+      {subTab === 'config' && (
+        <form onSubmit={handleSaveGlobalConfig} className="card form-stack">
+          <div className="card-header" style={{ marginBottom: 4 }}>
+            <span className="section-label">공지 배너 & 전역 기본값</span>
+            <button type="submit" className="btn-primary" disabled={busy}>
+              <Save size={14} />
+              {busy ? '저장 중...' : '전체 반영 저장'}
+            </button>
+          </div>
+
+          <div className="mega-inline-form" style={{ marginTop: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 700 }}>
+                <Megaphone size={15} style={{ color: 'var(--accent-text)' }} />
+                상단 공지 배너 표시
+              </span>
+              <button
+                type="button"
+                className={`toggle-switch ${cfgNoticeEnabled ? 'on' : ''}`}
+                onClick={() => setCfgNoticeEnabled((v) => !v)}
+              >
+                <span className="toggle-thumb" />
+              </button>
+            </div>
+            <input
+              type="text"
+              className="text-input"
+              style={{ width: '100%' }}
+              value={cfgNoticeText}
+              onChange={(e) => setCfgNoticeText(e.target.value)}
+              placeholder="예: 겨울방학 순공 챌린지 시작! 매일 밤 12시 기준 집계됩니다."
+            />
+          </div>
+
+          <div className="admin-edit-grid">
+            <div className="form-field">
+              <label>기본 목표 순공 시간 (분)</label>
+              <input
+                type="number"
+                className="text-input"
+                value={cfgGoalMinutes}
+                onChange={(e) => setCfgGoalMinutes(e.target.value)}
+              />
+            </div>
+            <div className="form-field">
+              <label>기본 D-Day 이름</label>
+              <input
+                type="text"
+                className="text-input"
+                value={cfgTargetLabel}
+                onChange={(e) => setCfgTargetLabel(e.target.value)}
+              />
+            </div>
+            <div className="form-field">
+              <label>기본 D-Day 날짜</label>
+              <input
+                type="date"
+                className="text-input"
+                value={cfgTargetDate}
+                onChange={(e) => setCfgTargetDate(e.target.value)}
+              />
+            </div>
+            <div className="form-field">
+              <label>기본 파스텔 테마</label>
+              <select className="text-input" value={cfgTheme} onChange={(e) => setCfgTheme(e.target.value)}>
+                {THEME_PRESETS.map((t) => (
+                  <option key={t.id} value={t.id}>{t.name}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <div className="card-header" style={{ marginBottom: 8 }}>
+              <span className="section-sub" style={{ fontWeight: 700 }}>기본 과목 구성 (신규 사용자)</span>
+              <button
+                type="button"
+                className="tool-pill"
+                onClick={() =>
+                  setCfgSubjects((prev) => [
+                    ...prev,
+                    { id: `sub_${Date.now()}`, name: '새 과목', color: SUBJECT_PALETTE[prev.length % SUBJECT_PALETTE.length] },
+                  ])
+                }
+              >
+                <Plus size={12} /> 과목 추가
+              </button>
+            </div>
+            <div className="ranking-list">
+              {cfgSubjects.map((s, idx) => (
+                <div key={s.id} className="subject-manage-item">
+                  <input
+                    type="color"
+                    className="color-input-mini"
+                    value={s.color}
+                    onChange={(e) =>
+                      setCfgSubjects((prev) =>
+                        prev.map((x, i) => (i === idx ? { ...x, color: e.target.value } : x))
+                      )
+                    }
+                  />
+                  <input
+                    type="text"
+                    className="text-input"
+                    value={s.name}
+                    onChange={(e) =>
+                      setCfgSubjects((prev) =>
+                        prev.map((x, i) => (i === idx ? { ...x, name: e.target.value } : x))
+                      )
+                    }
+                  />
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    onClick={() => setCfgSubjects((prev) => prev.filter((_, i) => i !== idx))}
+                    disabled={cfgSubjects.length <= 1}
+                  >
+                    <Trash2 size={14} style={{ color: 'var(--danger)' }} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        </form>
+      )}
+
+      {/* TAB 4: Quotes Editor */}
+      {subTab === 'quotes' && (
+        <section className="card form-stack">
+          <div className="card-header" style={{ marginBottom: 4, flexWrap: 'wrap' }}>
+            <span className="section-label">명언 관리 ({quotesDraft.length}개)</span>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => {
+                  if (window.confirm('기본 명언 100개로 복원할까요?')) setQuotesDraft(quotesData);
+                }}
+              >
+                <RotateCcw size={13} /> 기본 100개
+              </button>
+              <button type="button" className="btn-primary" disabled={busy} onClick={handleSaveQuotes}>
+                <Save size={14} /> {busy ? '저장 중...' : '명언 저장'}
+              </button>
+            </div>
+          </div>
+
+          <div className="mega-inline-form" style={{ marginTop: 0 }}>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <input
+                type="text"
+                className="text-input"
+                placeholder="새 명언 문구"
+                value={newQuoteText}
+                onChange={(e) => setNewQuoteText(e.target.value)}
+              />
+              <input
+                type="text"
+                className="text-input"
+                style={{ maxWidth: 130 }}
+                placeholder="출처"
+                value={newQuoteAuthor}
+                onChange={(e) => setNewQuoteAuthor(e.target.value)}
+              />
+              <input
+                type="text"
+                className="text-input"
+                style={{ maxWidth: 120 }}
+                placeholder="카테고리"
+                value={newQuoteCat}
+                onChange={(e) => setNewQuoteCat(e.target.value)}
+              />
+              <button type="button" className="btn-primary" onClick={handleAddQuote}>
+                <Plus size={14} /> 추가
+              </button>
+            </div>
+          </div>
+
+          <div className="ranking-search-wrap" style={{ maxWidth: 320 }}>
             <Search size={14} style={{ color: 'var(--text-muted)' }} />
             <input
               type="text"
               className="ranking-search-input"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="아이디 검색"
+              value={quoteSearch}
+              onChange={(e) => setQuoteSearch(e.target.value)}
+              placeholder="번호·문구·출처 검색"
             />
           </div>
-        </div>
 
-        {filteredProfiles.length === 0 ? (
-          <div className="empty-hint">일치하는 사용자가 없습니다.</div>
-        ) : (
-          <div className="ranking-list">
-            {filteredProfiles.map((p) => (
-              <div key={p.uid} className="mega-lecture-row">
-                <span className="ranking-avatar" style={{ width: 32, height: 32, fontSize: 14 }}>
-                  {(p.displayId || '?').slice(0, 1).toUpperCase()}
-                </span>
-                <div className="mega-lecture-main">
-                  <div className="mega-lecture-title-line">
-                    <strong style={{ fontSize: 13.5 }}>{p.displayId}</strong>
-                  </div>
-                  <div className="mega-lec-meta">
-                    <span>누적 {formatMinutesHHMM(p.totalMinutes || 0)}</span>
-                    <span>·</span>
-                    <span>스트릭 {p.streak || 0}일</span>
-                    <span>·</span>
-                    <span>100일표 {p.checklistCount || 0}/100</span>
-                  </div>
+          <div className="ranking-list" style={{ maxHeight: 480, overflowY: 'auto' }}>
+            {filteredQuotes.map((q) => (
+              <div key={q.id} className="mega-inline-form" style={{ marginTop: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <span className="quote-no">{q.no}</span>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    onClick={() => setQuotesDraft((prev) => prev.filter((x) => x.id !== q.id))}
+                    disabled={quotesDraft.length <= 1}
+                  >
+                    <Trash2 size={13} style={{ color: 'var(--danger)' }} />
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  className="tool-pill"
-                  onClick={() => copyText(p.displayId, `u-${p.uid}`)}
-                >
-                  {copiedId === `u-${p.uid}` ? <Check size={12} /> : <Copy size={12} />}
-                  {copiedId === `u-${p.uid}` ? '복사됨' : '복사'}
-                </button>
+                <input
+                  type="text"
+                  className="text-input"
+                  value={q.text}
+                  onChange={(e) =>
+                    setQuotesDraft((prev) =>
+                      prev.map((x) => (x.id === q.id ? { ...x, text: e.target.value } : x))
+                    )
+                  }
+                />
+                <input
+                  type="text"
+                  className="text-input"
+                  style={{ maxWidth: 180 }}
+                  value={q.author}
+                  onChange={(e) =>
+                    setQuotesDraft((prev) =>
+                      prev.map((x) => (x.id === q.id ? { ...x, author: e.target.value } : x))
+                    )
+                  }
+                />
               </div>
             ))}
           </div>
-        )}
-      </section>
+        </section>
+      )}
     </div>
   );
 }

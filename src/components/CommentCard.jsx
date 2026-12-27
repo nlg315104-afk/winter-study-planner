@@ -1,19 +1,21 @@
 import React, { useState, useEffect } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { quotesData } from '../data/quotes.js';
-import { getQuoteForDate } from '../utils/planner.js';
+import { parseDateKey } from '../utils/planner.js';
 
-export default function CommentCard({ activeDateKey }) {
-  const dailyQuote = getQuoteForDate(activeDateKey);
+export default function CommentCard({ activeDateKey, quotes }) {
+  const list = Array.isArray(quotes) && quotes.length > 0 ? quotes : quotesData;
   const [offset, setOffset] = useState(0);
 
   useEffect(() => {
     setOffset(0);
   }, [activeDateKey]);
 
-  const baseIdx = quotesData.findIndex((q) => q.id === dailyQuote.id);
-  const shownIdx = (((baseIdx + offset) % quotesData.length) + quotesData.length) % quotesData.length;
-  const shownQuote = quotesData[shownIdx];
+  const dt = parseDateKey(activeDateKey);
+  const epochDay = Math.floor(Date.UTC(dt.getFullYear(), dt.getMonth(), dt.getDate()) / 86400000);
+  const anchor = Math.floor(Date.UTC(2026, 11, 26) / 86400000);
+  const shownIdx = (((epochDay - anchor + offset) % list.length) + list.length) % list.length;
+  const shownQuote = list[shownIdx] || quotesData[0];
 
   return (
     <section className="card quote-strip" aria-label="오늘의 명언">
