@@ -10,6 +10,7 @@ import {
   Timer,
   Users,
   ShieldCheck,
+  MessageCircle,
 } from 'lucide-react';
 import Header from './components/Header.jsx';
 import CommentCard from './components/CommentCard.jsx';
@@ -17,10 +18,12 @@ import SubjectPanel from './components/SubjectPanel.jsx';
 import TodoPanel from './components/TodoPanel.jsx';
 import Timetable from './components/Timetable.jsx';
 import RankingPanel from './components/RankingPanel.jsx';
+import DmPanel from './components/DmPanel.jsx';
 import AdminPanel from './components/AdminPanel.jsx';
 import QuickStartModal from './components/QuickStartModal.jsx';
 import AuthModal from './components/AuthModal.jsx';
 import PublicHandleModal from './components/PublicHandleModal.jsx';
+import FeedbackModal from './components/FeedbackModal.jsx';
 import { isAdminUser } from './config/admin.js';
 import { isValidPublicHandle } from './utils/handle.js';
 import {
@@ -41,10 +44,13 @@ import {
   subscribeAuth,
   fetchUserPlanner,
   saveUserPlanner,
+  syncUserAccountMeta,
   subscribeUserPlanner,
   publishPublicProfile,
   subscribePublicProfiles,
   subscribePasswordResetRequests,
+  subscribeUserDmThreads,
+  subscribeAllFeedbacks,
   subscribeAppConfig,
   displayIdFromEmail,
 } from './services/firebase.js';
@@ -88,6 +94,7 @@ export default function App() {
   const [timerModalOpen, setTimerModalOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [handleModalOpen, setHandleModalOpen] = useState(false);
+  const [feedbackModalOpen, setFeedbackModalOpen] = useState(false);
   const [authDataLoaded, setAuthDataLoaded] = useState(false);
 
   // Timer state: idle | countdown | stopwatch
@@ -105,8 +112,12 @@ export default function App() {
   const [syncStatus, setSyncStatus] = useState('local'); // 'local' | 'syncing' | 'synced'
   const [publicProfiles, setPublicProfiles] = useState([]);
   const [rankingPermError, setRankingPermError] = useState(false);
+  const [dmThreads, setDmThreads] = useState([]);
+  const [dmPermError, setDmPermError] = useState(false);
+  const [dmTargetUid, setDmTargetUid] = useState(null);
   const [resetRequests, setResetRequests] = useState([]);
   const [resetPermError, setResetPermError] = useState(false);
+  const [feedbacks, setFeedbacks] = useState([]);
   const [appConfig, setAppConfig] = useState(null);
   const applyingRemoteRef = useRef(false);
   const syncTimeoutRef = useRef(null);
@@ -185,14 +196,20 @@ export default function App() {
     if (!user || !isFirebaseConfigured()) {
       setPublicProfiles([]);
       setRankingPermError(false);
+      setDmThreads([]);
+      setDmPermError(false);
       setResetRequests([]);
       setResetPermError(false);
+      setFeedbacks([]);
       setAuthDataLoaded(false);
       return undefined;
     }
     let cancelled = false;
     setSyncStatus('syncing');
     setAuthDataLoaded(false);
+
+    // Save private loginId/loginEmail on planners/{uid} so admin can view login IDs
+    syncUserAccountMeta(user.uid, user.email).catch(() => {});
 
     fetchUserPlanner(user.uid)
       .then((remote) => {
@@ -207,7 +224,7 @@ export default function App() {
           }, 80);
         } else {
           // First time logging in: push current local state up to cloud
-          saveUserPlanner(user.uid, state).catch(() => {});
+          saveUserPlanner(user.uid, state, user.email).catch(() => {});
           publishPublicProfile(user.uid, user.email, state, buildPublicSummary(state)).catch(() => {});
         }
         setAuthDataLoaded(true);
@@ -251,7 +268,21 @@ export default function App() {
       }
     );
 
+    const unsubDm = subscribeUserDmThreads(
+      user.uid,
+      (list) => {
+        if (!cancelled) {
+          setDmThreads(list);
+          setDmPermError(false);
+        }
+      },
+      () => {
+        if (!cancelled) setDmPermError(true);
+      }
+    );
+
     let unsubResets = () => {};
+    let unsubFeedbacks = () => {};
     if (isAdminUser(user)) {
       unsubResets = subscribePasswordResetRequests(
         (list) => {
@@ -264,16 +295,25 @@ export default function App() {
           if (!cancelled) setResetPermError(true);
         }
       );
+      unsubFeedbacks = subscribeAllFeedbacks(
+        (list) => {
+          if (!cancelled) setFeedbacks(list);
+        },
+        () => {}
+      );
     } else {
       setResetRequests([]);
       setResetPermError(false);
+      setFeedbacks([]);
     }
 
     return () => {
       cancelled = true;
       unsubSnap && unsubSnap();
       unsubProfiles && unsubProfiles();
+      unsubDm && unsubDm();
       unsubResets && unsubResets();
+      unsubFeedbacks && unsubFeedbacks();
     };
   }, [user, configVersion, buildPublicSummary]);
 
@@ -287,7 +327,7 @@ export default function App() {
           setSyncStatus('syncing');
           if (syncTimeoutRef.current) clearTimeout(syncTimeoutRef.current);
           syncTimeoutRef.current = setTimeout(() => {
-            saveUserPlanner(user.uid, stamped)
+            saveUserPlanner(user.uid, stamped, user.email)
               .then(() => {
                 publishPublicProfile(user.uid, user.email, stamped, buildPublicSummary(stamped)).catch(() => {});
                 setSyncStatus('synced');
@@ -588,11 +628,30 @@ export default function App() {
 
   const userDisplayId = user ? displayIdFromEmail(user.email) : '';
   const isAdmin = isAdminUser(user);
+  const unreadDmCount = useMemo(() => {
+    if (!user?.uid) return 0;
+    return dmThreads.filter((t) => {
+      if (!t.lastMessage || t.lastSenderUid === user.uid) return false;
+      const lastRead = t.lastReadAt?.[user.uid] || 0;
+      return (t.lastAt || 0) > lastRead;
+    }).length;
+  }, [dmThreads, user?.uid]);
+  const adminBadgeCount =
+    resetRequests.filter((r) => r.status !== 'done').length +
+    feedbacks.filter((f) => f.status !== 'done').length;
+
   const showRanking = activeTab === 'ranking';
+  const showDm = activeTab === 'dm';
   const showAdmin = isAdmin && activeTab === 'admin';
-  const showLeftColumn = !showRanking && !showAdmin && (!isMobile || activeTab === 'planner');
-  const showRightColumn = !showRanking && !showAdmin && (!isMobile || activeTab === 'planner' || activeTab === 'timetable');
+  const showLeftColumn = !showRanking && !showDm && !showAdmin && (!isMobile || activeTab === 'planner');
+  const showRightColumn = !showRanking && !showDm && !showAdmin && (!isMobile || activeTab === 'planner' || activeTab === 'timetable');
   const timerActive = timerState.mode !== 'idle';
+
+  const handleOpenDmWithUser = (targetUid) => {
+    if (!targetUid) return;
+    setDmTargetUid(targetUid);
+    setActiveTab('dm');
+  };
 
   return (
     <div className="app-shell">
@@ -608,6 +667,7 @@ export default function App() {
         timerState={timerState}
         onQuickStart={handleHeaderQuickTimer}
         onOpenAuthModal={() => setAuthModalOpen(true)}
+        onOpenFeedback={() => setFeedbackModalOpen(true)}
         syncStatus={syncStatus}
         userDisplayId={userDisplayId}
         totalUsersCount={publicProfiles.length}
@@ -624,7 +684,7 @@ export default function App() {
         <nav className="desktop-tabs" aria-label="화면 전환">
           <button
             type="button"
-            className={`tab-pill ${!showRanking && !showAdmin ? 'active' : ''}`}
+            className={`tab-pill ${!showRanking && !showDm && !showAdmin ? 'active' : ''}`}
             onClick={() => setActiveTab('planner')}
           >
             <LayoutGrid size={15} />
@@ -638,6 +698,17 @@ export default function App() {
             <Users size={15} />
             순위 / 친구
           </button>
+          <button
+            type="button"
+            className={`tab-pill ${showDm ? 'active' : ''}`}
+            onClick={() => setActiveTab('dm')}
+          >
+            <MessageCircle size={15} />
+            DM
+            {unreadDmCount > 0 && (
+              <span className="tab-badge">{unreadDmCount}</span>
+            )}
+          </button>
           {isAdmin && (
             <button
               type="button"
@@ -646,10 +717,8 @@ export default function App() {
             >
               <ShieldCheck size={15} />
               관리자
-              {resetRequests.filter((r) => r.status !== 'done').length > 0 && (
-                <span className="tab-badge">
-                  {resetRequests.filter((r) => r.status !== 'done').length}
-                </span>
+              {adminBadgeCount > 0 && (
+                <span className="tab-badge">{adminBadgeCount}</span>
               )}
             </button>
           )}
@@ -660,8 +729,23 @@ export default function App() {
             <AdminPanel
               profiles={publicProfiles}
               resetRequests={resetRequests}
+              feedbacks={feedbacks}
               permError={resetPermError}
               appConfig={appConfig}
+            />
+          </div>
+        ) : showDm ? (
+          <div style={{ marginTop: isMobile ? 14 : 0 }}>
+            <DmPanel
+              currentUid={user?.uid || null}
+              currentHandle={state.settings?.publicHandle || userDisplayId || '사용자'}
+              isLoggedIn={Boolean(user)}
+              profiles={publicProfiles}
+              threads={dmThreads}
+              initialTargetUid={dmTargetUid}
+              onClearInitialTarget={() => setDmTargetUid(null)}
+              permissionError={dmPermError}
+              onOpenAuth={() => setAuthModalOpen(true)}
             />
           </div>
         ) : showRanking ? (
@@ -679,6 +763,7 @@ export default function App() {
                   return { ...prev, friends: Array.from(set) };
                 });
               }}
+              onOpenDm={handleOpenDmWithUser}
               permissionError={rankingPermError}
               onOpenAuth={() => setAuthModalOpen(true)}
             />
@@ -797,7 +882,7 @@ export default function App() {
       <nav
         className="mobile-bottom-nav"
         aria-label="모바일 하단 메뉴"
-        style={isAdmin ? { gridTemplateColumns: 'repeat(4, 1fr)' } : undefined}
+        style={{ gridTemplateColumns: isAdmin ? 'repeat(5, 1fr)' : 'repeat(4, 1fr)' }}
       >
         <button
           type="button"
@@ -823,14 +908,30 @@ export default function App() {
           <Users size={18} />
           순위
         </button>
+        <button
+          type="button"
+          className={`mobile-nav-btn ${showDm ? 'active' : ''}`}
+          onClick={() => setActiveTab('dm')}
+          style={{ position: 'relative' }}
+        >
+          <MessageCircle size={18} />
+          DM
+          {unreadDmCount > 0 && (
+            <span className="mobile-nav-dot" aria-label={`읽지 않은 메시지 ${unreadDmCount}개`} />
+          )}
+        </button>
         {isAdmin && (
           <button
             type="button"
             className={`mobile-nav-btn ${showAdmin ? 'active' : ''}`}
             onClick={() => setActiveTab('admin')}
+            style={{ position: 'relative' }}
           >
             <ShieldCheck size={18} />
             관리자
+            {adminBadgeCount > 0 && (
+              <span className="mobile-nav-dot" aria-label={`처리할 항목 ${adminBadgeCount}개`} />
+            )}
           </button>
         )}
       </nav>
@@ -857,6 +958,14 @@ export default function App() {
         onConfigChanged={() => setConfigVersion((v) => v + 1)}
         onExportJson={handleExportJson}
         onImportJson={handleImportJson}
+      />
+
+      <FeedbackModal
+        open={feedbackModalOpen}
+        onClose={() => setFeedbackModalOpen(false)}
+        user={user}
+        userDisplayId={userDisplayId}
+        publicHandle={state.settings?.publicHandle || ''}
       />
 
       <PublicHandleModal

@@ -11,6 +11,7 @@ import {
   Square,
   Calendar,
   Users,
+  MessageSquarePlus,
 } from 'lucide-react';
 import { THEME_PRESETS } from '../data/themes.js';
 import {
@@ -35,6 +36,7 @@ export default function Header({
   timerState,
   onQuickStart,
   onOpenAuthModal,
+  onOpenFeedback,
   syncStatus,
   userDisplayId,
   totalUsersCount = 0,
@@ -177,6 +179,20 @@ export default function Header({
               <Flame size={14} />
               <span className="tabular">{stats.streak}일</span>
             </div>
+
+            {onOpenFeedback && (
+              <button
+                type="button"
+                id="feedback-modal-btn"
+                className="header-btn"
+                onClick={onOpenFeedback}
+                aria-label="개선 사항 건의하기"
+                title="개선 사항 건의함"
+              >
+                <MessageSquarePlus size={15} style={{ color: 'var(--accent-text)' }} />
+                <span className="hide-mobile">건의</span>
+              </button>
+            )}
 
             <div className="theme-popover-wrap" ref={themeRef}>
               <button

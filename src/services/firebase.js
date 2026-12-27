@@ -21,7 +21,9 @@ import {
   collection,
   getDocs,
   query,
+  where,
   orderBy,
+  limit,
   onSnapshot,
   serverTimestamp,
 } from 'firebase/firestore';
@@ -199,20 +201,37 @@ export async function fetchUserPlanner(uid) {
   return snap.exists() ? snap.data()?.state || null : null;
 }
 
-export async function saveUserPlanner(uid, state) {
+export async function syncUserAccountMeta(uid, email) {
   const services = getFirebaseServices();
-  if (!services || !uid) return;
+  if (!services || !uid || !email) return;
   const ref = doc(services.db, 'planners', uid);
   await setDoc(
     ref,
     {
       ownerId: uid,
-      state,
-      updatedAt: Date.now(),
-      serverUpdatedAt: serverTimestamp(),
+      loginId: displayIdFromEmail(email),
+      loginEmail: String(email).trim(),
+      accountMetaUpdatedAt: Date.now(),
     },
     { merge: true }
   );
+}
+
+export async function saveUserPlanner(uid, state, email = '') {
+  const services = getFirebaseServices();
+  if (!services || !uid) return;
+  const ref = doc(services.db, 'planners', uid);
+  const payload = {
+    ownerId: uid,
+    state,
+    updatedAt: Date.now(),
+    serverUpdatedAt: serverTimestamp(),
+  };
+  if (email) {
+    payload.loginId = displayIdFromEmail(email);
+    payload.loginEmail = String(email).trim();
+  }
+  await setDoc(ref, payload, { merge: true });
 }
 
 export function subscribeUserPlanner(uid, onData, onError) {
@@ -437,6 +456,229 @@ export async function adminUpdateUserPlanner(uid, nextState) {
     },
     { merge: true }
   );
+}
+
+export async function adminFetchAllAccountMetas() {
+  const services = getFirebaseServices();
+  if (!services) return {};
+  const colRef = collection(services.db, 'planners');
+  const snap = await getDocs(colRef);
+  const map = {};
+  snap.docs.forEach((d) => {
+    const data = d.data() || {};
+    map[d.id] = {
+      loginId: data.loginId || '',
+      loginEmail: data.loginEmail || '',
+      updatedAt: data.updatedAt || 0,
+    };
+  });
+  return map;
+}
+
+/* ---------- 1:1 DM (쪽지 / 채팅) ---------- */
+
+export function getDmThreadId(uidA, uidB) {
+  return [String(uidA || ''), String(uidB || '')].sort().join('__');
+}
+
+export function subscribeUserDmThreads(uid, onData, onError) {
+  const services = getFirebaseServices();
+  if (!services || !uid) return () => {};
+  const q = query(
+    collection(services.db, 'dmThreads'),
+    where('participants', 'array-contains', uid)
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const list = snap.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => (b.lastAt || b.updatedAt || 0) - (a.lastAt || a.updatedAt || 0));
+      onData(list);
+    },
+    (err) => {
+      if (onError) onError(err);
+    }
+  );
+}
+
+export function subscribeDmMessages(threadId, onData, onError) {
+  const services = getFirebaseServices();
+  if (!services || !threadId) return () => {};
+  const q = query(
+    collection(services.db, 'dmThreads', threadId, 'messages'),
+    orderBy('createdAt', 'asc'),
+    limit(200)
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      onData(list);
+    },
+    (err) => {
+      if (onError) onError(err);
+    }
+  );
+}
+
+export async function ensureDmThread(myUid, myHandle, targetUid, targetHandle) {
+  const services = getFirebaseServices();
+  if (!services || !myUid || !targetUid || myUid === targetUid) return null;
+  const threadId = getDmThreadId(myUid, targetUid);
+  const participants = [myUid, targetUid].sort();
+  const ref = doc(services.db, 'dmThreads', threadId);
+  const snap = await getDoc(ref);
+  if (!snap.exists()) {
+    await setDoc(ref, {
+      participants,
+      participantHandles: {
+        [myUid]: myHandle || '사용자',
+        [targetUid]: targetHandle || '사용자',
+      },
+      lastMessage: '',
+      lastSenderUid: '',
+      lastAt: Date.now(),
+      lastReadAt: {
+        [myUid]: Date.now(),
+      },
+      updatedAt: Date.now(),
+      serverUpdatedAt: serverTimestamp(),
+    });
+  }
+  return threadId;
+}
+
+export async function sendDmMessage(myUid, myHandle, targetUid, targetHandle, rawText) {
+  const services = getFirebaseServices();
+  if (!services || !myUid || !targetUid) throw new Error('로그인이 필요합니다.');
+  const text = String(rawText || '').trim().slice(0, 1000);
+  if (!text) return;
+
+  const threadId = await ensureDmThread(myUid, myHandle, targetUid, targetHandle);
+  if (!threadId) return;
+
+  const now = Date.now();
+  const msgCol = collection(services.db, 'dmThreads', threadId, 'messages');
+  await addDoc(msgCol, {
+    senderUid: myUid,
+    senderHandle: myHandle || '사용자',
+    text,
+    createdAt: now,
+    serverCreatedAt: serverTimestamp(),
+  });
+
+  const threadRef = doc(services.db, 'dmThreads', threadId);
+  await setDoc(
+    threadRef,
+    {
+      participantHandles: {
+        [myUid]: myHandle || '사용자',
+        [targetUid]: targetHandle || '사용자',
+      },
+      lastMessage: text.slice(0, 120),
+      lastSenderUid: myUid,
+      lastAt: now,
+      lastReadAt: {
+        [myUid]: now,
+      },
+      updatedAt: now,
+      serverUpdatedAt: serverTimestamp(),
+    },
+    { merge: true }
+  );
+}
+
+export async function markDmThreadRead(threadId, myUid) {
+  const services = getFirebaseServices();
+  if (!services || !threadId || !myUid) return;
+  const ref = doc(services.db, 'dmThreads', threadId);
+  await setDoc(
+    ref,
+    {
+      lastReadAt: {
+        [myUid]: Date.now(),
+      },
+    },
+    { merge: true }
+  );
+}
+
+export async function deleteDmMessage(threadId, msgId) {
+  const services = getFirebaseServices();
+  if (!services || !threadId || !msgId) return;
+  await deleteDoc(doc(services.db, 'dmThreads', threadId, 'messages', msgId));
+}
+
+/* ---------- 개선 건의 / 피드백 ---------- */
+
+export async function createFeedback({ uid = 'guest', publicHandle = '익명', loginId = '', category = 'feature', text = '' }) {
+  const services = getFirebaseServices();
+  if (!services) throw new Error('Firebase가 연결되지 않았습니다.');
+  const trimmed = String(text || '').trim().slice(0, 1000);
+  if (!trimmed) throw new Error('개선할 내용을 입력해주세요.');
+  const colRef = collection(services.db, 'feedbacks');
+  await addDoc(colRef, {
+    uid: uid || 'guest',
+    publicHandle: String(publicHandle || '익명').trim().slice(0, 30),
+    loginId: String(loginId || '').trim().slice(0, 80),
+    category,
+    text: trimmed,
+    status: 'open',
+    adminReply: '',
+    createdAt: Date.now(),
+    serverCreatedAt: serverTimestamp(),
+  });
+}
+
+export function subscribeMyFeedbacks(uid, onData, onError) {
+  const services = getFirebaseServices();
+  if (!services || !uid) return () => {};
+  const q = query(
+    collection(services.db, 'feedbacks'),
+    where('uid', '==', uid)
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const list = snap.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      onData(list);
+    },
+    (err) => {
+      if (onError) onError(err);
+    }
+  );
+}
+
+export function subscribeAllFeedbacks(onData, onError) {
+  const services = getFirebaseServices();
+  if (!services) return () => {};
+  const q = query(collection(services.db, 'feedbacks'), orderBy('createdAt', 'desc'));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      onData(list);
+    },
+    (err) => {
+      if (onError) onError(err);
+    }
+  );
+}
+
+export async function updateFeedback(feedbackId, patch) {
+  const services = getFirebaseServices();
+  if (!services || !feedbackId) return;
+  const ref = doc(services.db, 'feedbacks', feedbackId);
+  await updateDoc(ref, { ...patch, updatedAt: Date.now() });
+}
+
+export async function deleteFeedback(feedbackId) {
+  const services = getFirebaseServices();
+  if (!services || !feedbackId) return;
+  await deleteDoc(doc(services.db, 'feedbacks', feedbackId));
 }
 
 export function translateFirebaseAuthError(err) {

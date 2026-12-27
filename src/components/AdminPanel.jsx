@@ -18,6 +18,8 @@ import {
   Users,
   Quote,
   Settings,
+  MessageSquarePlus,
+  KeyRound,
 } from 'lucide-react';
 import {
   sendResetEmail,
@@ -28,6 +30,9 @@ import {
   adminDeletePublicProfile,
   adminFetchUserPlanner,
   adminUpdateUserPlanner,
+  adminFetchAllAccountMetas,
+  updateFeedback,
+  deleteFeedback,
 } from '../services/firebase.js';
 import { THEME_PRESETS, SUBJECT_PALETTE } from '../data/themes.js';
 import { quotesData } from '../data/quotes.js';
@@ -42,17 +47,33 @@ import {
 } from '../utils/planner.js';
 import { getDisplayHandle } from '../utils/handle.js';
 
+const FB_CATEGORY_LABELS = {
+  feature: '기능 제안',
+  bug: '오류 신고',
+  ui: '디자인·편의성',
+  other: '기타',
+};
+
+const FB_STATUS_OPTIONS = [
+  { id: 'open', label: '접수됨' },
+  { id: 'reviewing', label: '검토 중' },
+  { id: 'done', label: '반영 완료' },
+];
+
 export default function AdminPanel({
   profiles,
   resetRequests,
+  feedbacks = [],
   permError,
   appConfig,
 }) {
-  const [subTab, setSubTab] = useState('requests'); // 'requests' | 'users' | 'config' | 'quotes'
+  const [subTab, setSubTab] = useState('requests'); // 'requests' | 'feedbacks' | 'users' | 'config' | 'quotes'
   const [search, setSearch] = useState('');
   const [copiedId, setCopiedId] = useState('');
   const [toast, setToast] = useState({ type: '', text: '' });
   const [busy, setBusy] = useState(false);
+  const [accountMetaMap, setAccountMetaMap] = useState({});
+  const [replyDrafts, setReplyDrafts] = useState({});
 
   // User full editor state
   const [editingUid, setEditingUid] = useState(null);
@@ -102,6 +123,18 @@ export default function AdminPanel({
     }
   }, [appConfig]);
 
+  useEffect(() => {
+    let active = true;
+    adminFetchAllAccountMetas()
+      .then((map) => {
+        if (active && map) setAccountMetaMap(map);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [subTab]);
+
   const showMsg = (type, text) => {
     setToast({ type, text });
     setTimeout(() => setToast((cur) => (cur.text === text ? { type: '', text: '' } : cur)), 4000);
@@ -112,15 +145,19 @@ export default function AdminPanel({
     return [...(profiles || [])]
       .filter((p) => {
         if (!q) return true;
+        const meta = accountMetaMap[p.uid] || {};
         return (
           getDisplayHandle(p).toLowerCase().includes(q) ||
-          String(p.displayId || '').toLowerCase().includes(q)
+          String(p.displayId || '').toLowerCase().includes(q) ||
+          String(meta.loginId || '').toLowerCase().includes(q) ||
+          String(meta.loginEmail || '').toLowerCase().includes(q)
         );
       })
       .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-  }, [profiles, search]);
+  }, [profiles, search, accountMetaMap]);
 
   const pendingCount = (resetRequests || []).filter((r) => r.status !== 'done').length;
+  const openFeedbackCount = (feedbacks || []).filter((f) => f.status !== 'done').length;
 
   const copyText = (text, key) => {
     navigator.clipboard?.writeText(text).catch(() => {});
@@ -313,6 +350,16 @@ export default function AdminPanel({
           </div>
 
           <div className="admin-edit-grid">
+            <div className="form-field">
+              <label>로그인 아이디 (관리자 전용 열람)</label>
+              <input
+                type="text"
+                className="text-input"
+                value={accountMetaMap[editingUid]?.loginId || '미기록 (다음 로그인 시 저장)'}
+                disabled
+                style={{ opacity: 0.85, cursor: 'default' }}
+              />
+            </div>
             <div className="form-field">
               <label>노출 아이디</label>
               <input
@@ -512,6 +559,14 @@ export default function AdminPanel({
           </button>
           <button
             type="button"
+            className={`modal-tab ${subTab === 'feedbacks' ? 'active' : ''}`}
+            onClick={() => setSubTab('feedbacks')}
+          >
+            <MessageSquarePlus size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} />
+            건의함 ({openFeedbackCount})
+          </button>
+          <button
+            type="button"
             className={`modal-tab ${subTab === 'users' ? 'active' : ''}`}
             onClick={() => setSubTab('users')}
           >
@@ -635,19 +690,120 @@ export default function AdminPanel({
         </section>
       )}
 
+      {/* TAB: User Feedbacks / Improvement Suggestions */}
+      {subTab === 'feedbacks' && (
+        <section className="card">
+          <div className="card-header">
+            <span className="section-label">사용자 개선 건의함 ({feedbacks?.length || 0}건)</span>
+          </div>
+          {(feedbacks || []).length === 0 ? (
+            <div className="empty-hint">아직 접수된 개선 건의가 없습니다.</div>
+          ) : (
+            <div className="feedback-list">
+              {(feedbacks || []).map((fb) => {
+                const cat = FB_CATEGORY_LABELS[fb.category] || '기타';
+                const draftReply =
+                  replyDrafts[fb.id] !== undefined ? replyDrafts[fb.id] : fb.adminReply || '';
+                return (
+                  <div key={fb.id} className="feedback-item">
+                    <div className="feedback-item-top" style={{ flexWrap: 'wrap', gap: 8 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <span className="quote-no">{cat}</span>
+                        <strong style={{ fontSize: 13 }}>{fb.publicHandle || '익명'}</strong>
+                        {fb.loginId && (
+                          <span className="section-sub" style={{ fontSize: 11.5 }}>
+                            (로그인 ID: {fb.loginId})
+                          </span>
+                        )}
+                      </div>
+                      <div style={{ display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>
+                        {FB_STATUS_OPTIONS.map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            className={`tool-pill ${fb.status === opt.id ? 'active' : ''}`}
+                            onClick={async () => {
+                              try {
+                                await updateFeedback(fb.id, { status: opt.id });
+                                showMsg('success', `상태를 [${opt.label}](으)로 변경했습니다.`);
+                              } catch (err) {
+                                showMsg('error', err?.message || '상태 변경 실패');
+                              }
+                            }}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          onClick={async () => {
+                            if (!window.confirm('이 건의 내용을 삭제할까요?')) return;
+                            try {
+                              await deleteFeedback(fb.id);
+                              showMsg('info', '건의 내용을 삭제했습니다.');
+                            } catch (err) {
+                              showMsg('error', err?.message || '삭제 실패');
+                            }
+                          }}
+                          title="삭제"
+                        >
+                          <Trash2 size={13} style={{ color: 'var(--danger)' }} />
+                        </button>
+                      </div>
+                    </div>
+
+                    <p className="feedback-item-text">{fb.text}</p>
+                    <span className="section-sub" style={{ fontSize: 11 }}>
+                      {fb.createdAt ? new Date(fb.createdAt).toLocaleString('ko-KR') : ''}
+                    </span>
+
+                    <div className="todo-add-form" style={{ marginTop: 8 }}>
+                      <input
+                        type="text"
+                        className="text-input"
+                        value={draftReply}
+                        onChange={(e) =>
+                          setReplyDrafts((prev) => ({ ...prev, [fb.id]: e.target.value }))
+                        }
+                        placeholder="사용자에게 보일 관리자 답변 입력..."
+                      />
+                      <button
+                        type="button"
+                        className="btn-primary"
+                        onClick={async () => {
+                          try {
+                            await updateFeedback(fb.id, { adminReply: draftReply.trim() });
+                            showMsg('success', '관리자 답변을 저장했습니다!');
+                          } catch (err) {
+                            showMsg('error', err?.message || '답변 저장 실패');
+                          }
+                        }}
+                      >
+                        답변 저장
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
+
       {/* TAB 2: Users Full Editor */}
       {subTab === 'users' && (
         <section className="card">
           <div className="card-header">
             <span className="section-label">전체 사용자 ({profiles?.length || 0}명)</span>
-            <div className="ranking-search-wrap" style={{ maxWidth: 240, minWidth: 160 }}>
+            <div className="ranking-search-wrap" style={{ maxWidth: 260, minWidth: 170 }}>
               <Search size={14} style={{ color: 'var(--text-muted)' }} />
               <input
                 type="text"
                 className="ranking-search-input"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="노출 아이디 검색"
+                placeholder="노출 아이디 / 로그인 ID 검색"
               />
             </div>
           </div>
@@ -658,6 +814,8 @@ export default function AdminPanel({
             <div className="ranking-list">
               {filteredProfiles.map((p) => {
                 const h = getDisplayHandle(p);
+                const meta = accountMetaMap[p.uid] || {};
+                const loginId = meta.loginId || '';
                 return (
                   <div key={p.uid} className="mega-lecture-row">
                     <span className="ranking-avatar" style={{ width: 32, height: 32, fontSize: 14 }}>
@@ -667,20 +825,33 @@ export default function AdminPanel({
                       <div className="mega-lecture-title-line">
                         <strong style={{ fontSize: 13.5 }}>{h}</strong>
                       </div>
-                      <div className="mega-lec-meta">
+                      <div className="mega-lec-meta" style={{ flexWrap: 'wrap' }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, color: 'var(--accent-text)', fontWeight: 700 }}>
+                          <KeyRound size={11} />
+                          로그인 ID: {loginId || '미기록'}
+                        </span>
+                        <span>·</span>
                         <span>누적 {formatMinutesHHMM(p.totalMinutes || 0)}</span>
                         <span>·</span>
                         <span>스트릭 {p.streak || 0}일</span>
                       </div>
                     </div>
-                    <div style={{ display: 'flex', gap: 5 }}>
+                    <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                       <button type="button" className="tool-pill active" onClick={() => openUserEditor(p)}>
                         <Pencil size={12} />
                         편집
                       </button>
-                      <button type="button" className="tool-pill" onClick={() => copyText(h, `u-${p.uid}`)}>
-                        {copiedId === `u-${p.uid}` ? <Check size={12} /> : <Copy size={12} />}
-                      </button>
+                      {loginId && (
+                        <button
+                          type="button"
+                          className="tool-pill"
+                          onClick={() => copyText(loginId, `lid-${p.uid}`)}
+                          title="로그인 아이디 복사"
+                        >
+                          {copiedId === `lid-${p.uid}` ? <Check size={12} /> : <Copy size={12} />}
+                          ID
+                        </button>
+                      )}
                     </div>
                   </div>
                 );

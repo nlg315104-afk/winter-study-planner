@@ -13,6 +13,7 @@ import {
   Users,
   Globe,
   Calendar,
+  MessageCircle,
 } from 'lucide-react';
 import {
   TIMETABLE_HOURS,
@@ -41,6 +42,7 @@ export default function RankingPanel({
   isLoggedIn,
   friendUids = [],
   onToggleFriend,
+  onOpenDm,
   permissionError,
   onOpenAuth,
 }) {
@@ -128,14 +130,26 @@ export default function RankingPanel({
             </div>
 
             {!isMe && isLoggedIn && (
-              <button
-                type="button"
-                className={isFriend ? 'btn-secondary' : 'btn-primary'}
-                onClick={() => onToggleFriend(selectedProfile.uid)}
-              >
-                {isFriend ? <UserCheck size={15} /> : <UserPlus size={15} />}
-                {isFriend ? '친구 해제' : '친구 추가'}
-              </button>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                {onOpenDm && (
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={() => onOpenDm(selectedProfile.uid)}
+                  >
+                    <MessageCircle size={15} />
+                    DM 보내기
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className={isFriend ? 'btn-secondary' : 'btn-primary'}
+                  onClick={() => onToggleFriend(selectedProfile.uid)}
+                >
+                  {isFriend ? <UserCheck size={15} /> : <UserPlus size={15} />}
+                  {isFriend ? '친구 해제' : '친구 추가'}
+                </button>
+              </div>
             )}
           </div>
 
@@ -458,18 +472,35 @@ export default function RankingPanel({
                 </div>
 
                 {!isMe && isLoggedIn ? (
-                  <button
-                    type="button"
-                    className={`tool-pill ${isFriend ? 'active' : ''}`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onToggleFriend(p.uid);
-                    }}
-                    title={isFriend ? '친구 목록에서 제거' : '친구로 추가'}
-                  >
-                    {isFriend ? <UserCheck size={12} /> : <UserPlus size={12} />}
-                    {isFriend ? '친구' : '추가'}
-                  </button>
+                  <div style={{ display: 'flex', gap: 5, alignItems: 'center' }}>
+                    {onOpenDm && (
+                      <button
+                        type="button"
+                        className="tool-pill"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onOpenDm(p.uid);
+                        }}
+                        title="DM 보내기"
+                        aria-label={`${handleName}님에게 DM 보내기`}
+                      >
+                        <MessageCircle size={12} />
+                        DM
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className={`tool-pill ${isFriend ? 'active' : ''}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onToggleFriend(p.uid);
+                      }}
+                      title={isFriend ? '친구 목록에서 제거' : '친구로 추가'}
+                    >
+                      {isFriend ? <UserCheck size={12} /> : <UserPlus size={12} />}
+                      {isFriend ? '친구' : '추가'}
+                    </button>
+                  </div>
                 ) : (
                   <span />
                 )}
