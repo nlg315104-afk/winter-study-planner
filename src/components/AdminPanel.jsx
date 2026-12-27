@@ -174,8 +174,6 @@ export default function AdminPanel({
         handleLower: nextHandle.toLowerCase(),
         displayId: nextHandle || editProfileDraft.publicHandle,
         searchId: nextHandle.toLowerCase(),
-        todayMinutes: Math.max(0, parseInt(editProfileDraft.todayMinutes, 10) || 0),
-        totalMinutes: Math.max(0, parseInt(editProfileDraft.totalMinutes, 10) || 0),
         streak: Math.max(0, parseInt(editProfileDraft.streak, 10) || 0),
         checklistCount: Math.max(0, Math.min(100, parseInt(editProfileDraft.checklistCount, 10) || 0)),
         subjects: nextPlanner.subjects || [],
@@ -271,19 +269,6 @@ export default function AdminPanel({
     const subMap = Object.fromEntries(editSubs.map((s) => [s.id, s]));
     const dayMins = getDayTotalMinutes(editDay);
 
-    const toggleEditSlot = (k) => {
-      setEditPlannerState((prev) => {
-        const curDay = prev.days?.[editDateKey] || { timetable: {}, todos: [] };
-        const nextTt = { ...(curDay.timetable || {}) };
-        if (nextTt[k] && nextTt[k] === editSelectedSubId) delete nextTt[k];
-        else if (editSelectedSubId) nextTt[k] = editSelectedSubId;
-        return {
-          ...prev,
-          days: { ...(prev.days || {}), [editDateKey]: { ...curDay, timetable: nextTt } },
-        };
-      });
-    };
-
     const addEditTodo = () => {
       const txt = editNewTodo.trim();
       if (!txt) return;
@@ -338,21 +323,23 @@ export default function AdminPanel({
               />
             </div>
             <div className="form-field">
-              <label>오늘 순공 (분)</label>
+              <label>오늘 순공 (분 · 수정 불가)</label>
               <input
                 type="number"
                 className="text-input"
                 value={editProfileDraft.todayMinutes}
-                onChange={(e) => setEditProfileDraft((p) => ({ ...p, todayMinutes: e.target.value }))}
+                disabled
+                style={{ opacity: 0.7, cursor: 'not-allowed' }}
               />
             </div>
             <div className="form-field">
-              <label>누적 순공 (분)</label>
+              <label>누적 순공 (분 · 수정 불가)</label>
               <input
                 type="number"
                 className="text-input"
                 value={editProfileDraft.totalMinutes}
-                onChange={(e) => setEditProfileDraft((p) => ({ ...p, totalMinutes: e.target.value }))}
+                disabled
+                style={{ opacity: 0.7, cursor: 'not-allowed' }}
               />
             </div>
             <div className="form-field">
@@ -474,8 +461,8 @@ export default function AdminPanel({
             </div>
 
             <div>
-              <p className="section-sub" style={{ fontWeight: 700, margin: '0 0 6px' }}>타임테이블 편집 (클릭으로 칠하기/지우기)</p>
-              <div className="timetable-grid" style={{ maxHeight: 420, overflowY: 'auto' }}>
+              <p className="section-sub" style={{ fontWeight: 700, margin: '0 0 6px' }}>타임테이블 (열람 전용 · 관리자 수정 불가)</p>
+              <div className="timetable-grid" style={{ maxHeight: 420, overflowY: 'auto', touchAction: 'auto' }}>
                 {TIMETABLE_HOURS.map((h) => (
                   <div key={h} className="timetable-row">
                     <div className="hour-label">{formatHourLabel(h)}</div>
@@ -486,8 +473,11 @@ export default function AdminPanel({
                         <div
                           key={k}
                           className={`slot-cell ${sub ? 'filled' : ''}`}
-                          style={sub ? { backgroundColor: sub.color } : undefined}
-                          onClick={() => toggleEditSlot(k)}
+                          style={{
+                            backgroundColor: sub ? sub.color : undefined,
+                            cursor: 'default',
+                          }}
+                          title={`${formatHourLabel(h)}시 ${i * 10}~${(i + 1) * 10}분${sub ? ` · ${sub.name}` : ''}`}
                         />
                       );
                     })}
