@@ -1661,6 +1661,23 @@ select:focus-visible {
 
   .right-column {
     position: static;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .timetable-card {
+    width: 100%;
+    min-width: 0;
+    padding: 12px 10px;
+  }
+
+  .timetable-minute-header,
+  .timetable-row {
+    grid-template-columns: 34px repeat(6, minmax(0, 1fr));
+    gap: 3px;
   }
 
   .mobile-hide {
@@ -1668,13 +1685,16 @@ select:focus-visible {
   }
 
   .slot-cell {
-    height: 34px;
+    height: 32px;
+    min-height: 32px;
+    width: 100%;
     border-radius: 6px;
   }
 
   .hour-label {
-    height: 34px;
-    font-size: 12px;
+    height: 32px;
+    font-size: 11px;
+    padding-right: 4px;
   }
 
   .hundred-grid {

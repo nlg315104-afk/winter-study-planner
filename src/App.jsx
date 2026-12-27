@@ -591,7 +591,7 @@ export default function App() {
   const showRanking = activeTab === 'ranking';
   const showAdmin = isAdmin && activeTab === 'admin';
   const showLeftColumn = !showRanking && !showAdmin && (!isMobile || activeTab === 'planner');
-  const showRightColumn = !showRanking && !showAdmin && (!isMobile || activeTab === 'timetable');
+  const showRightColumn = !showRanking && !showAdmin && (!isMobile || activeTab === 'planner' || activeTab === 'timetable');
   const timerActive = timerState.mode !== 'idle';
 
   return (
