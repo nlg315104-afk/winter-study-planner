@@ -7,7 +7,7 @@ import { displayIdFromEmail } from '../services/firebase.js';
  * 예: export const ADMIN_IDS = ['myadmin', 'student01@gmail.com'];
  */
 export const ADMIN_IDS = [
-  // '여기에_관리자_아이디_입력',
+  'rlaxotj10',
 ];
 
 export function isAdminUser(user) {
