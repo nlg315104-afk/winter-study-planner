@@ -123,7 +123,6 @@ export default function RankingPanel({
                 <div className="ranking-detail-stats">
                   <span><Flame size={12} style={{ color: '#d97a2b' }} /> {selectedProfile.streak || 0}일 연속</span>
                   <span><Clock size={12} /> 누적 {formatMinutesHHMM(selectedProfile.totalMinutes || 0)}</span>
-                  <span><Trophy size={12} /> 100일표 {checked100.size}/100</span>
                 </div>
               </div>
             </div>
@@ -259,26 +258,6 @@ export default function RankingPanel({
                   })}
                 </ul>
               )}
-            </section>
-
-            <section className="card">
-              <div className="card-header">
-                <span className="section-label">100일 체크표</span>
-                <span className="section-sub tabular" style={{ fontWeight: 800, color: 'var(--accent-text)' }}>
-                  {checked100.size} / 100
-                </span>
-              </div>
-              <div className="hundred-grid" style={{ gap: 4 }}>
-                {Array.from({ length: 100 }, (_, i) => i + 1).map((n) => (
-                  <div
-                    key={n}
-                    className={`day-box ${checked100.has(n) ? 'checked' : ''}`}
-                    style={{ fontSize: 10, borderRadius: 5, cursor: 'default' }}
-                  >
-                    {n}
-                  </div>
-                ))}
-              </div>
             </section>
           </div>
 
@@ -475,8 +454,6 @@ export default function RankingPanel({
                   </div>
                   <div className="rank-user-sub">
                     <span>🔥 {p.streak || 0}일</span>
-                    <span>·</span>
-                    <span>100일표 {p.checklistCount || 0}/100</span>
                   </div>
                 </div>
 

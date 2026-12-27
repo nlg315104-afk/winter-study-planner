@@ -16,7 +16,6 @@ import CommentCard from './components/CommentCard.jsx';
 import SubjectPanel from './components/SubjectPanel.jsx';
 import TodoPanel from './components/TodoPanel.jsx';
 import Timetable from './components/Timetable.jsx';
-import HundredDayGrid from './components/HundredDayGrid.jsx';
 import RankingPanel from './components/RankingPanel.jsx';
 import AdminPanel from './components/AdminPanel.jsx';
 import QuickStartModal from './components/QuickStartModal.jsx';
@@ -589,11 +588,10 @@ export default function App() {
 
   const userDisplayId = user ? displayIdFromEmail(user.email) : '';
   const isAdmin = isAdminUser(user);
-  const showHundred = activeTab === 'hundred';
   const showRanking = activeTab === 'ranking';
   const showAdmin = isAdmin && activeTab === 'admin';
-  const showLeftColumn = !showHundred && !showRanking && !showAdmin && (!isMobile || activeTab === 'planner');
-  const showRightColumn = !showHundred && !showRanking && !showAdmin && (!isMobile || activeTab === 'timetable');
+  const showLeftColumn = !showRanking && !showAdmin && (!isMobile || activeTab === 'planner');
+  const showRightColumn = !showRanking && !showAdmin && (!isMobile || activeTab === 'timetable');
   const timerActive = timerState.mode !== 'idle';
 
   return (
@@ -626,20 +624,11 @@ export default function App() {
         <nav className="desktop-tabs" aria-label="화면 전환">
           <button
             type="button"
-            className={`tab-pill ${!showHundred && !showRanking && !showAdmin ? 'active' : ''}`}
+            className={`tab-pill ${!showRanking && !showAdmin ? 'active' : ''}`}
             onClick={() => setActiveTab('planner')}
           >
             <LayoutGrid size={15} />
             오늘의 스터디 플래너
-          </button>
-          <button
-            type="button"
-            className={`tab-pill ${showHundred ? 'active' : ''}`}
-            onClick={() => setActiveTab('hundred')}
-          >
-            <Trophy size={15} />
-            100일 체크표
-            <span className="tab-badge">{state.checklist100.length}/100</span>
           </button>
           <button
             type="button"
@@ -692,14 +681,6 @@ export default function App() {
               }}
               permissionError={rankingPermError}
               onOpenAuth={() => setAuthModalOpen(true)}
-            />
-          </div>
-        ) : showHundred ? (
-          <div style={{ marginTop: isMobile ? 14 : 0 }}>
-            <HundredDayGrid
-              checkedDays={state.checklist100}
-              onToggleDay={handleToggle100Day}
-              quotes={appConfig?.customQuotes}
             />
           </div>
         ) : (
@@ -816,7 +797,7 @@ export default function App() {
       <nav
         className="mobile-bottom-nav"
         aria-label="모바일 하단 메뉴"
-        style={isAdmin ? { gridTemplateColumns: 'repeat(5, 1fr)' } : undefined}
+        style={isAdmin ? { gridTemplateColumns: 'repeat(4, 1fr)' } : undefined}
       >
         <button
           type="button"
@@ -833,14 +814,6 @@ export default function App() {
         >
           <Clock size={18} />
           시간표
-        </button>
-        <button
-          type="button"
-          className={`mobile-nav-btn ${activeTab === 'hundred' ? 'active' : ''}`}
-          onClick={() => setActiveTab('hundred')}
-        >
-          <Trophy size={18} />
-          100일표
         </button>
         <button
           type="button"

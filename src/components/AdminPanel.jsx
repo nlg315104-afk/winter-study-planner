@@ -351,17 +351,6 @@ export default function AdminPanel({
                 onChange={(e) => setEditProfileDraft((p) => ({ ...p, streak: e.target.value }))}
               />
             </div>
-            <div className="form-field">
-              <label>100일 체크 수</label>
-              <input
-                type="number"
-                min="0"
-                max="100"
-                className="text-input"
-                value={editProfileDraft.checklistCount}
-                onChange={(e) => setEditProfileDraft((p) => ({ ...p, checklistCount: e.target.value }))}
-              />
-            </div>
           </div>
         </section>
 
@@ -682,8 +671,6 @@ export default function AdminPanel({
                         <span>누적 {formatMinutesHHMM(p.totalMinutes || 0)}</span>
                         <span>·</span>
                         <span>스트릭 {p.streak || 0}일</span>
-                        <span>·</span>
-                        <span>100일표 {p.checklistCount || 0}/100</span>
                       </div>
                     </div>
                     <div style={{ display: 'flex', gap: 5 }}>
