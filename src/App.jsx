@@ -766,6 +766,9 @@ export default function App() {
                   selectedSubjectId={selectedSubjectId}
                   onSetSlot={handleSetSlot}
                   onClearDayTimetable={handleClearDayTimetable}
+                  onRestoreTimetable={(prevTable) =>
+                    updateDay(activeDateKey, (d) => ({ ...d, timetable: prevTable }))
+                  }
                   totalMinutes={totalMinutes}
                   isTimerRunning={timerActive && !timerState.paused}
                 />
