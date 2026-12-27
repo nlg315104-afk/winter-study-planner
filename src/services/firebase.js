@@ -235,14 +235,19 @@ export function subscribeUserPlanner(uid, onData, onError) {
 export async function publishPublicProfile(uid, email, state, summary) {
   const services = getFirebaseServices();
   if (!services || !uid) return;
+  const publicHandle = String(state.settings?.publicHandle || '').trim();
+  const handleLower = publicHandle.toLowerCase();
   const displayId = displayIdFromEmail(email);
   const ref = doc(services.db, 'publicProfiles', uid);
   await setDoc(
     ref,
     {
       uid,
-      displayId,
-      searchId: displayId.toLowerCase(),
+      publicHandle,
+      handleLower,
+      // Keep displayId only if no publicHandle yet so AdminPanel still helps existing users
+      displayId: publicHandle ? publicHandle : displayId,
+      searchId: publicHandle ? handleLower : displayId.toLowerCase(),
       todayDateKey: summary.todayDateKey,
       todayMinutes: summary.todayMinutes,
       totalMinutes: summary.totalMinutes,
@@ -258,6 +263,22 @@ export async function publishPublicProfile(uid, email, state, summary) {
     },
     { merge: true }
   );
+}
+
+export async function isHandleTaken(handleLower, currentUid = '') {
+  const services = getFirebaseServices();
+  if (!services || !handleLower) return false;
+  try {
+    const colRef = collection(services.db, 'publicProfiles');
+    const snap = await getDocs(colRef);
+    return snap.docs.some((d) => {
+      if (currentUid && d.id === currentUid) return false;
+      const data = d.data();
+      return String(data?.handleLower || data?.publicHandle || '').trim().toLowerCase() === handleLower;
+    });
+  } catch {
+    return false;
+  }
 }
 
 export async function fetchAllPublicProfiles() {

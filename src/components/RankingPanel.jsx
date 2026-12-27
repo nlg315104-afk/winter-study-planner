@@ -10,6 +10,9 @@ import {
   ArrowLeft,
   Check,
   UserCheck,
+  UserPlus,
+  Users,
+  Globe,
   Calendar,
 } from 'lucide-react';
 import {
@@ -23,6 +26,7 @@ import {
   shiftDateKey,
   toDateKey,
 } from '../utils/planner.js';
+import { getDisplayHandle } from '../utils/handle.js';
 
 const SORT_OPTIONS = [
   { id: 'todayMinutes', label: '오늘 순공' },
@@ -37,34 +41,49 @@ export default function RankingPanel({
   profiles,
   currentUid,
   isLoggedIn,
+  friendUids = [],
+  onToggleFriend,
   permissionError,
   onOpenAuth,
 }) {
+  const [boardTab, setBoardTab] = useState('server'); // 'server' | 'friends'
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState('todayMinutes');
   const [selectedProfileUid, setSelectedProfileUid] = useState(null);
   const [viewDateKey, setViewDateKey] = useState(() => toDateKey());
 
+  const friendSet = useMemo(() => new Set(friendUids || []), [friendUids]);
+
   const sortedProfiles = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    const list = (profiles || []).filter((p) => {
-      if (!q) return true;
-      return (p.displayId || '').toLowerCase().includes(q);
+    const base = (profiles || []).filter((p) => {
+      if (boardTab === 'friends' && !q) {
+        return p.uid === currentUid || friendSet.has(p.uid);
+      }
+      if (q) {
+        const handle = getDisplayHandle(p).toLowerCase();
+        return handle.includes(q);
+      }
+      return true;
     });
-    return [...list].sort((a, b) => {
+
+    return [...base].sort((a, b) => {
       const diff = (b[sortBy] || 0) - (a[sortBy] || 0);
       if (diff !== 0) return diff;
       return (b.totalMinutes || 0) - (a.totalMinutes || 0);
     });
-  }, [profiles, searchQuery, sortBy]);
+  }, [profiles, boardTab, searchQuery, sortBy, currentUid, friendSet]);
 
   const selectedProfile = useMemo(
     () => (profiles || []).find((p) => p.uid === selectedProfileUid) || null,
     [profiles, selectedProfileUid]
   );
 
-  // If viewing a specific user's full study records
+  // ---------- User Study History Detail View ----------
   if (selectedProfile) {
+    const handleName = getDisplayHandle(selectedProfile);
+    const isMe = currentUid && selectedProfile.uid === currentUid;
+    const isFriend = friendSet.has(selectedProfile.uid);
     const subjects = Array.isArray(selectedProfile.subjects) ? selectedProfile.subjects : [];
     const subjectMap = Object.fromEntries(subjects.map((s) => [s.id, s]));
     const validIds = new Set(subjects.map((s) => s.id));
@@ -75,7 +94,6 @@ export default function RankingPanel({
     const todos = Array.isArray(dayData.todos) ? dayData.todos : [];
     const checked100 = new Set(selectedProfile.checklist100 || []);
 
-    // Quick jump pills for dates with recorded study time
     const recordedDates = Object.keys(daysMap)
       .filter((k) => getDayTotalMinutes(daysMap[k], validIds) > 0 || (daysMap[k]?.todos?.length || 0) > 0 || daysMap[k]?.memo)
       .sort()
@@ -94,16 +112,15 @@ export default function RankingPanel({
               <ArrowLeft size={15} />
               순위로 돌아가기
             </button>
+
             <div className="ranking-detail-identity">
               <span className="ranking-avatar">
-                {(selectedProfile.displayId || '?').slice(0, 1).toUpperCase()}
+                {handleName.slice(0, 1).toUpperCase()}
               </span>
               <div>
                 <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 6 }}>
-                  {selectedProfile.displayId}
-                  {selectedProfile.uid === currentUid && (
-                    <span className="rank-me-badge">나</span>
-                  )}
+                  {handleName}
+                  {isMe && <span className="rank-me-badge">나</span>}
                 </h2>
                 <div className="ranking-detail-stats">
                   <span><Sparkles size={12} /> LV.{selectedProfile.level || 1} ({selectedProfile.totalXp || 0} XP)</span>
@@ -113,6 +130,17 @@ export default function RankingPanel({
                 </div>
               </div>
             </div>
+
+            {!isMe && isLoggedIn && (
+              <button
+                type="button"
+                className={isFriend ? 'btn-secondary' : 'btn-primary'}
+                onClick={() => onToggleFriend(selectedProfile.uid)}
+              >
+                {isFriend ? <UserCheck size={15} /> : <UserPlus size={15} />}
+                {isFriend ? '친구 해제' : '친구 추가'}
+              </button>
+            )}
           </div>
 
           <div className="ranking-date-bar">
@@ -171,7 +199,6 @@ export default function RankingPanel({
 
         <div className="planner-spread">
           <div className="left-column">
-            {/* 한 줄 메모 */}
             <section className="card">
               <div className="card-header">
                 <span className="section-label">COMMENT · 한 줄 메모</span>
@@ -185,7 +212,6 @@ export default function RankingPanel({
               )}
             </section>
 
-            {/* 과목별 공부 시간 */}
             <section className="card">
               <div className="card-header">
                 <span className="section-label">SUBJECT · 과목별 시간</span>
@@ -207,7 +233,6 @@ export default function RankingPanel({
               )}
             </section>
 
-            {/* TO-DO LIST */}
             <section className="card">
               <div className="card-header">
                 <span className="section-label">TO-DO LIST</span>
@@ -239,7 +264,6 @@ export default function RankingPanel({
               )}
             </section>
 
-            {/* 100일 체크표 미니 요약 */}
             <section className="card">
               <div className="card-header">
                 <span className="section-label">100일 체크표</span>
@@ -314,21 +338,50 @@ export default function RankingPanel({
     );
   }
 
+  // ---------- Main Leaderboard View ----------
   return (
-    <section className="card ranking-card" aria-label="사용자별 공부 순위">
+    <section className="card ranking-card" aria-label="순위표">
       <div className="card-header">
         <div className="card-title-group">
           <Trophy size={18} style={{ color: 'var(--accent-text)' }} />
-          <span className="section-label">RANKING · 사용자별 순위</span>
+          <span className="section-label">RANKING · 순위표</span>
         </div>
         <span className="section-sub tabular">
-          참여자 {profiles?.length || 0}명
+          {boardTab === 'friends' ? `내 친구 ${friendUids.length}명` : `전체 ${profiles?.length || 0}명`}
         </span>
+      </div>
+
+      {/* Board Switcher: 전체 서버 순위표 vs 친구 순위표 */}
+      <div className="modal-tabs" style={{ marginBottom: 14 }}>
+        <button
+          type="button"
+          className={`modal-tab ${boardTab === 'server' ? 'active' : ''}`}
+          onClick={() => {
+            setBoardTab('server');
+            setSearchQuery('');
+          }}
+          style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+        >
+          <Globe size={14} />
+          전체 서버 순위표
+        </button>
+        <button
+          type="button"
+          className={`modal-tab ${boardTab === 'friends' ? 'active' : ''}`}
+          onClick={() => {
+            setBoardTab('friends');
+            setSearchQuery('');
+          }}
+          style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+        >
+          <Users size={14} />
+          친구 순위표 ({friendUids.length})
+        </button>
       </div>
 
       {!isLoggedIn && (
         <div className="alert-box info" style={{ marginBottom: 14, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
-          <span>다른 친구들의 실시간 순위와 공부 내역을 보려면 로그인해 주세요.</span>
+          <span>다른 사람들의 순위와 공부 내역을 보거나 친구를 추가하려면 로그인해 주세요.</span>
           <button type="button" className="btn-primary" onClick={onOpenAuth}>
             <UserCheck size={14} />
             로그인 / 회원가입
@@ -338,7 +391,7 @@ export default function RankingPanel({
 
       {permissionError && (
         <div className="alert-box error" style={{ marginBottom: 14 }}>
-          순위 데이터 읽기 권한이 아직 켜지지 않았습니다. Firebase 콘솔 → Firestore Database → 규칙(Rules)에 `publicProfiles` 읽기 규칙을 추가해 주세요.
+          순위 데이터 읽기 권한이 아직 켜지지 않았습니다. Firebase 콘솔 → Firestore Database → 규칙(Rules)을 확인해 주세요.
         </div>
       )}
 
@@ -351,7 +404,11 @@ export default function RankingPanel({
             className="ranking-search-input"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="아이디로 검색 (예: student01)"
+            placeholder={
+              boardTab === 'friends'
+                ? '추가할 친구의 노출 아이디 검색'
+                : '노출 아이디로 검색 (예: 열공_민수)'
+            }
           />
           {searchQuery && (
             <button
@@ -381,30 +438,42 @@ export default function RankingPanel({
       {sortedProfiles.length === 0 ? (
         <div className="empty-hint" style={{ padding: 28 }}>
           {searchQuery
-            ? `“${searchQuery}”와 일치하는 아이디가 없습니다.`
-            : '아직 등록된 순위 데이터가 없습니다. 첫 번째 기록을 남겨보세요!'}
+            ? `“${searchQuery}”와 일치하는 노출 아이디가 없습니다.`
+            : boardTab === 'friends'
+              ? '아직 추가한 친구가 없습니다. 위 검색창에서 노출 아이디를 검색하거나 [전체 서버 순위표]에서 친구를 추가해 보세요!'
+              : '아직 등록된 순위 데이터가 없습니다. 첫 번째 기록을 남겨보세요!'}
         </div>
       ) : (
         <div className="ranking-list">
           {sortedProfiles.map((p, idx) => {
             const rank = idx + 1;
+            const handleName = getDisplayHandle(p);
             const isMe = currentUid && p.uid === currentUid;
+            const isFriend = friendSet.has(p.uid);
             const medalClass = rank === 1 ? 'gold' : rank === 2 ? 'silver' : rank === 3 ? 'bronze' : '';
             return (
-              <button
+              <div
                 key={p.uid}
-                type="button"
                 className={`ranking-row ${isMe ? 'is-me' : ''}`}
+                role="button"
+                tabIndex={0}
                 onClick={() => {
                   setViewDateKey(p.todayDateKey || toDateKey());
                   setSelectedProfileUid(p.uid);
                 }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    setViewDateKey(p.todayDateKey || toDateKey());
+                    setSelectedProfileUid(p.uid);
+                  }
+                }}
+                style={{ cursor: 'pointer', gridTemplateColumns: '38px 1fr auto auto' }}
               >
                 <span className={`rank-badge ${medalClass}`}>{rank}</span>
 
                 <div className="rank-user-info">
                   <div className="rank-user-name">
-                    <strong>{p.displayId}</strong>
+                    <strong>{handleName}</strong>
                     {isMe && <span className="rank-me-badge">나</span>}
                   </div>
                   <div className="rank-user-sub">
@@ -415,6 +484,23 @@ export default function RankingPanel({
                     <span>100일표 {p.checklistCount || 0}/100</span>
                   </div>
                 </div>
+
+                {!isMe && isLoggedIn ? (
+                  <button
+                    type="button"
+                    className={`tool-pill ${isFriend ? 'active' : ''}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onToggleFriend(p.uid);
+                    }}
+                    title={isFriend ? '친구 목록에서 제거' : '친구로 추가'}
+                  >
+                    {isFriend ? <UserCheck size={12} /> : <UserPlus size={12} />}
+                    {isFriend ? '친구' : '추가'}
+                  </button>
+                ) : (
+                  <span />
+                )}
 
                 <div className="rank-metrics">
                   <div className="rank-metric-primary tabular">
@@ -432,14 +518,14 @@ export default function RankingPanel({
                       : `오늘 ${formatMinutesHHMM(p.todayMinutes || 0)}`}
                   </div>
                 </div>
-              </button>
+              </div>
             );
           })}
         </div>
       )}
 
       <p className="section-sub" style={{ marginTop: 12, marginBottom: 0 }}>
-        💡 각 사용자 아이디를 클릭하면 그 사람의 날짜별 타임테이블, 과목별 시간, 한 줄 메모, TO-DO, 100일 체크표까지 모두 볼 수 있어요.
+        💡 로그인 아이디는 비공개이며, 다른 사람에게는 설정한 <strong>노출 아이디</strong>만 보입니다.
       </p>
     </section>
   );

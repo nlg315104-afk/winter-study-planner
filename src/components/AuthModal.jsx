@@ -18,6 +18,8 @@ export default function AuthModal({
   onClose,
   user,
   userDisplayId,
+  publicHandle,
+  onOpenHandleModal,
   syncStatus,
   onConfigChanged,
   onExportJson,
@@ -200,11 +202,23 @@ export default function AuthModal({
                   <CheckCircle2 size={18} />
                   <div>
                     <strong>{userDisplayId}</strong> 계정으로 실시간 동기화 중
-                    <div style={{ fontSize: 11.5, opacity: 0.85 }}>
-                      상태: {syncStatus === 'synced' ? '최신 상태 저장됨' : '동기화 중...'}
+                    <div style={{ fontSize: 11.5, opacity: 0.9 }}>
+                      노출 아이디: <strong>{publicHandle || '미설정'}</strong> · 상태: {syncStatus === 'synced' ? '최신 저장됨' : '동기화 중...'}
                     </div>
                   </div>
                 </div>
+                {onOpenHandleModal && (
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={() => {
+                      onClose();
+                      onOpenHandleModal();
+                    }}
+                  >
+                    노출 아이디 변경
+                  </button>
+                )}
                 <button type="button" className="btn-danger" onClick={handleLogout} disabled={busy}>
                   <LogOut size={15} />
                   로그아웃

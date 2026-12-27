@@ -22,7 +22,9 @@ import RankingPanel from './components/RankingPanel.jsx';
 import AdminPanel from './components/AdminPanel.jsx';
 import QuickStartModal from './components/QuickStartModal.jsx';
 import AuthModal from './components/AuthModal.jsx';
+import PublicHandleModal from './components/PublicHandleModal.jsx';
 import { isAdminUser } from './config/admin.js';
+import { isValidPublicHandle } from './utils/handle.js';
 import {
   toDateKey,
   shiftDateKey,
@@ -65,6 +67,7 @@ function mergeLoadedState(raw) {
     subjects: Array.isArray(raw.subjects) && raw.subjects.length > 0 ? raw.subjects : base.subjects,
     days: raw.days && typeof raw.days === 'object' ? raw.days : base.days,
     checklist100: Array.isArray(raw.checklist100) ? raw.checklist100 : [],
+    friends: Array.isArray(raw.friends) ? raw.friends : [],
   };
 }
 
@@ -85,6 +88,8 @@ export default function App() {
   // Modals
   const [timerModalOpen, setTimerModalOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [handleModalOpen, setHandleModalOpen] = useState(false);
+  const [authDataLoaded, setAuthDataLoaded] = useState(false);
 
   // Timer state: idle | countdown | stopwatch
   const [timerState, setTimerState] = useState({
@@ -170,10 +175,12 @@ export default function App() {
       setRankingPermError(false);
       setResetRequests([]);
       setResetPermError(false);
+      setAuthDataLoaded(false);
       return undefined;
     }
     let cancelled = false;
     setSyncStatus('syncing');
+    setAuthDataLoaded(false);
 
     fetchUserPlanner(user.uid)
       .then((remote) => {
@@ -191,10 +198,14 @@ export default function App() {
           saveUserPlanner(user.uid, state).catch(() => {});
           publishPublicProfile(user.uid, user.email, state, buildPublicSummary(state)).catch(() => {});
         }
+        setAuthDataLoaded(true);
         setSyncStatus('synced');
       })
       .catch(() => {
-        if (!cancelled) setSyncStatus('local');
+        if (!cancelled) {
+          setAuthDataLoaded(true);
+          setSyncStatus('local');
+        }
       });
 
     const unsubSnap = subscribeUserPlanner(
@@ -649,6 +660,15 @@ export default function App() {
               profiles={publicProfiles}
               currentUid={user?.uid || null}
               isLoggedIn={Boolean(user)}
+              friendUids={state.friends || []}
+              onToggleFriend={(targetUid) => {
+                commitState((prev) => {
+                  const set = new Set(prev.friends || []);
+                  if (set.has(targetUid)) set.delete(targetUid);
+                  else set.add(targetUid);
+                  return { ...prev, friends: Array.from(set) };
+                });
+              }}
               permissionError={rankingPermError}
               onOpenAuth={() => setAuthModalOpen(true)}
             />
@@ -845,10 +865,31 @@ export default function App() {
         onClose={() => setAuthModalOpen(false)}
         user={user}
         userDisplayId={userDisplayId}
+        publicHandle={state.settings?.publicHandle || ''}
+        onOpenHandleModal={() => setHandleModalOpen(true)}
         syncStatus={syncStatus}
         onConfigChanged={() => setConfigVersion((v) => v + 1)}
         onExportJson={handleExportJson}
         onImportJson={handleImportJson}
+      />
+
+      <PublicHandleModal
+        open={
+          Boolean(user && authDataLoaded && !isValidPublicHandle(state.settings?.publicHandle)) ||
+          handleModalOpen
+        }
+        required={Boolean(user && authDataLoaded && !isValidPublicHandle(state.settings?.publicHandle))}
+        currentHandle={state.settings?.publicHandle || ''}
+        currentUid={user?.uid || ''}
+        profiles={publicProfiles}
+        onClose={() => setHandleModalOpen(false)}
+        onSave={async (nextHandle) => {
+          commitState((prev) => ({
+            ...prev,
+            settings: { ...prev.settings, publicHandle: nextHandle },
+          }));
+          setHandleModalOpen(false);
+        }}
       />
     </div>
   );
