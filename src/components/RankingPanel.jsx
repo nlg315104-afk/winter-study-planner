@@ -3,7 +3,6 @@ import {
   Search,
   Trophy,
   Flame,
-  Sparkles,
   Clock,
   ChevronLeft,
   ChevronRight,
@@ -32,7 +31,6 @@ const SORT_OPTIONS = [
   { id: 'todayMinutes', label: '오늘 순공' },
   { id: 'totalMinutes', label: '누적 순공' },
   { id: 'streak', label: '스트릭' },
-  { id: 'totalXp', label: 'XP / 레벨' },
 ];
 
 const MINUTE_LABELS = ['10', '20', '30', '40', '50', '60'];
@@ -123,7 +121,6 @@ export default function RankingPanel({
                   {isMe && <span className="rank-me-badge">나</span>}
                 </h2>
                 <div className="ranking-detail-stats">
-                  <span><Sparkles size={12} /> LV.{selectedProfile.level || 1} ({selectedProfile.totalXp || 0} XP)</span>
                   <span><Flame size={12} style={{ color: '#d97a2b' }} /> {selectedProfile.streak || 0}일 연속</span>
                   <span><Clock size={12} /> 누적 {formatMinutesHHMM(selectedProfile.totalMinutes || 0)}</span>
                   <span><Trophy size={12} /> 100일표 {checked100.size}/100</span>
@@ -477,8 +474,6 @@ export default function RankingPanel({
                     {isMe && <span className="rank-me-badge">나</span>}
                   </div>
                   <div className="rank-user-sub">
-                    <span>LV.{p.level || 1}</span>
-                    <span>·</span>
                     <span>🔥 {p.streak || 0}일</span>
                     <span>·</span>
                     <span>100일표 {p.checklistCount || 0}/100</span>
@@ -506,11 +501,9 @@ export default function RankingPanel({
                   <div className="rank-metric-primary tabular">
                     {sortBy === 'streak'
                       ? `${p.streak || 0}일`
-                      : sortBy === 'totalXp'
-                        ? `${p.totalXp || 0} XP`
-                        : sortBy === 'totalMinutes'
-                          ? formatMinutesHHMM(p.totalMinutes || 0)
-                          : formatMinutesHHMM(p.todayMinutes || 0)}
+                      : sortBy === 'totalMinutes'
+                        ? formatMinutesHHMM(p.totalMinutes || 0)
+                        : formatMinutesHHMM(p.todayMinutes || 0)}
                   </div>
                   <div className="rank-metric-sub tabular">
                     {sortBy === 'todayMinutes'

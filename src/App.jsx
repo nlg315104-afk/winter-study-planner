@@ -15,7 +15,6 @@ import Header from './components/Header.jsx';
 import CommentCard from './components/CommentCard.jsx';
 import SubjectPanel from './components/SubjectPanel.jsx';
 import TodoPanel from './components/TodoPanel.jsx';
-import RewardsPanel from './components/RewardsPanel.jsx';
 import Timetable from './components/Timetable.jsx';
 import HundredDayGrid from './components/HundredDayGrid.jsx';
 import RankingPanel from './components/RankingPanel.jsx';
@@ -738,13 +737,6 @@ export default function App() {
                   onToggleTodo={handleToggleTodo}
                   onEditTodo={handleEditTodo}
                   onDeleteTodo={handleDeleteTodo}
-                />
-
-                <RewardsPanel
-                  rewards={dayData.rewards}
-                  totalMinutes={totalMinutes}
-                  onToggleReward={handleToggleReward}
-                  onChangeRewardLabel={handleChangeRewardLabel}
                 />
               </div>
             )}

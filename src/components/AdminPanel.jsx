@@ -221,7 +221,6 @@ export default function AdminPanel({
                 <div className="mega-lecture-main">
                   <div className="mega-lecture-title-line">
                     <strong style={{ fontSize: 13.5 }}>{p.displayId}</strong>
-                    <span className="section-sub">LV.{p.level || 1}</span>
                   </div>
                   <div className="mega-lec-meta">
                     <span>누적 {formatMinutesHHMM(p.totalMinutes || 0)}</span>

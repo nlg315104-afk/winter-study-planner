@@ -3,7 +3,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Flame,
-  Sparkles,
   Palette,
   Moon,
   Sun,
@@ -169,15 +168,6 @@ export default function Header({
             <div className="stat-chip streak" title="하루 목표 달성 연속일">
               <Flame size={14} />
               <span className="tabular">{stats.streak}일</span>
-            </div>
-            <div
-              className="stat-chip level"
-              title={`누적 ${stats.totalXp} XP · 다음 레벨까지 ${100 - stats.xpInLevel} XP`}
-            >
-              <Sparkles size={14} />
-              <span className="tabular">
-                LV.{stats.level} · {stats.totalXp} XP
-              </span>
             </div>
 
             <div className="theme-popover-wrap" ref={themeRef}>
