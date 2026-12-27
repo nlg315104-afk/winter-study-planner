@@ -2177,4 +2177,51 @@ select:focus-visible {
   color: var(--accent-ink);
 }
 
+/* ---------- Compact Quote Strip above Timetable ---------- */
+.right-column {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.quote-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: var(--radius-md);
+}
+
+.quote-strip-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.quote-strip-text {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--text);
+  word-break: keep-all;
+}
+
+.quote-strip-author {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.quote-strip-nav {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  flex-shrink: 0;
+}
+
+
 

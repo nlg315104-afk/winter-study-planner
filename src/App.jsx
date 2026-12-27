@@ -713,12 +713,6 @@ export default function App() {
                   </div>
                 </section>
 
-                <CommentCard
-                  activeDateKey={activeDateKey}
-                  memo={dayData.memo}
-                  onChangeMemo={(memo) => updateDay(activeDateKey, (d) => ({ ...d, memo }))}
-                />
-
                 <SubjectPanel
                   subjects={state.subjects}
                   selectedSubjectId={selectedSubjectId}
@@ -743,6 +737,7 @@ export default function App() {
 
             {showRightColumn && (
               <div className="right-column">
+                <CommentCard activeDateKey={activeDateKey} />
                 <Timetable
                   timetable={dayData.timetable}
                   subjects={state.subjects}
