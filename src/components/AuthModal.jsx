@@ -8,6 +8,8 @@ import {
   firebaseSignIn,
   firebaseSignUp,
   firebaseSignOut,
+  sendResetEmail,
+  createPasswordResetRequest,
   translateFirebaseAuthError,
 } from '../services/firebase.js';
 
@@ -22,9 +24,10 @@ export default function AuthModal({
   onImportJson,
 }) {
   const [tab, setTab] = useState(isFirebaseConfigured() ? 'account' : 'setup');
-  const [authMode, setAuthMode] = useState('login'); // 'login' | 'signup'
+  const [authMode, setAuthMode] = useState('login'); // 'login' | 'signup' | 'reset'
   const [idInput, setIdInput] = useState('');
   const [pwInput, setPwInput] = useState('');
+  const [resetNote, setResetNote] = useState('');
   const [rememberMe, setRememberMe] = useState(true);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState({ type: '', text: '' });
@@ -238,29 +241,117 @@ export default function AuthModal({
                     autoComplete="username"
                   />
                 </div>
-                <div className="form-field">
-                  <label htmlFor="auth-pw-input">비밀번호</label>
-                  <input
-                    id="auth-pw-input"
-                    type="password"
-                    className="text-input"
-                    value={pwInput}
-                    onChange={(e) => setPwInput(e.target.value)}
-                    placeholder="6자 이상 입력"
-                    autoComplete={authMode === 'login' ? 'current-password' : 'new-password'}
-                  />
-                </div>
-                <label className="checkbox-row">
-                  <input
-                    type="checkbox"
-                    checked={rememberMe}
-                    onChange={(e) => setRememberMe(e.target.checked)}
-                  />
-                  자동 로그인 유지
-                </label>
-                <button type="submit" className="btn-primary" disabled={busy}>
-                  {busy ? '처리 중...' : authMode === 'login' ? '로그인하고 동기화 시작' : '회원가입 완료'}
-                </button>
+                {authMode !== 'reset' && (
+                  <div className="form-field">
+                    <label htmlFor="auth-pw-input">비밀번호</label>
+                    <input
+                      id="auth-pw-input"
+                      type="password"
+                      className="text-input"
+                      value={pwInput}
+                      onChange={(e) => setPwInput(e.target.value)}
+                      placeholder="6자 이상 입력"
+                      autoComplete={authMode === 'login' ? 'current-password' : 'new-password'}
+                    />
+                  </div>
+                )}
+                {authMode === 'reset' ? (
+                  <div className="form-stack">
+                    <div className="form-field">
+                      <label htmlFor="reset-note-input">연락처 / 메모 (선택)</label>
+                      <input
+                        id="reset-note-input"
+                        type="text"
+                        className="text-input"
+                        value={resetNote}
+                        onChange={(e) => setResetNote(e.target.value)}
+                        placeholder="예: 홍길동 / 카톡으로 연락 부탁드려요"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      className="btn-primary"
+                      disabled={busy}
+                      onClick={async () => {
+                        setMsg({ type: '', text: '' });
+                        if (!idInput.trim()) {
+                          setMsg({ type: 'error', text: '아이디 또는 이메일을 입력해주세요.' });
+                          return;
+                        }
+                        setBusy(true);
+                        try {
+                          await createPasswordResetRequest(idInput, resetNote);
+                          setMsg({ type: 'success', text: '관리자에게 비밀번호 재설정 요청을 보냈습니다!' });
+                          setResetNote('');
+                        } catch (err) {
+                          setMsg({ type: 'error', text: translateFirebaseAuthError(err) });
+                        } finally {
+                          setBusy(false);
+                        }
+                      }}
+                    >
+                      관리자에게 재설정 요청 보내기
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      disabled={busy}
+                      onClick={async () => {
+                        setMsg({ type: '', text: '' });
+                        setBusy(true);
+                        try {
+                          await sendResetEmail(idInput);
+                          setMsg({ type: 'success', text: '재설정 메일을 보냈습니다. 메일함을 확인해주세요!' });
+                        } catch (err) {
+                          setMsg({ type: 'error', text: translateFirebaseAuthError(err) });
+                        } finally {
+                          setBusy(false);
+                        }
+                      }}
+                    >
+                      이메일로 재설정 링크 받기 (이메일 가입자)
+                    </button>
+                    <button
+                      type="button"
+                      className="tool-pill"
+                      style={{ alignSelf: 'center' }}
+                      onClick={() => {
+                        setAuthMode('login');
+                        setMsg({ type: '', text: '' });
+                      }}
+                    >
+                      로그인으로 돌아가기
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                      <label className="checkbox-row">
+                        <input
+                          type="checkbox"
+                          checked={rememberMe}
+                          onChange={(e) => setRememberMe(e.target.checked)}
+                        />
+                        자동 로그인 유지
+                      </label>
+                      {authMode === 'login' && (
+                        <button
+                          type="button"
+                          style={{ fontSize: 12, color: 'var(--accent-text)', fontWeight: 700 }}
+                          onClick={() => {
+                            setAuthMode('reset');
+                            setMsg({ type: '', text: '' });
+                          }}
+                        >
+                          비밀번호를 잊으셨나요?
+                        </button>
+                      )}
+                    </div>
+                    <button type="submit" className="btn-primary" disabled={busy}>
+                      {busy ? '처리 중...' : authMode === 'login' ? '로그인하고 동기화 시작' : '회원가입 완료'}
+                    </button>
+                  </>
+                )}
               </form>
             )}
           </div>

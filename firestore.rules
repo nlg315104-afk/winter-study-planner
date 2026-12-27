@@ -2,13 +2,30 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
+    function isAdmin() {
+      return request.auth != null && (
+        request.auth.token.email in [
+          // 관리자 이메일을 여기에 추가하세요 (일반 아이디 'myid'는 'myid@planner.winter.local')
+        ]
+      );
+    }
+
     match /planners/{userId} {
       allow read, write: if request.auth != null && request.auth.uid == userId;
     }
+
     match /publicProfiles/{userId} {
       allow read: if request.auth != null;
       allow write: if request.auth != null && request.auth.uid == userId;
     }
+
+    match /resetRequests/{reqId} {
+      allow create: if request.resource.data.displayId is string
+                    && request.resource.data.displayId.size() > 0
+                    && request.resource.data.status == 'pending';
+      allow read, update, delete: if isAdmin();
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

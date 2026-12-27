@@ -8,14 +8,20 @@ import {
   setPersistence,
   browserLocalPersistence,
   browserSessionPersistence,
+  sendPasswordResetEmail,
 } from 'firebase/auth';
 import {
   getFirestore,
   doc,
   setDoc,
   getDoc,
+  addDoc,
+  updateDoc,
+  deleteDoc,
   collection,
   getDocs,
+  query,
+  orderBy,
   onSnapshot,
   serverTimestamp,
 } from 'firebase/firestore';
@@ -276,6 +282,62 @@ export function subscribePublicProfiles(onData, onError) {
       if (onError) onError(err);
     }
   );
+}
+
+export async function sendResetEmail(idOrEmail) {
+  const services = getFirebaseServices();
+  if (!services) throw new Error('Firebase가 아직 연결되지 않았습니다.');
+  const trimmed = String(idOrEmail || '').trim().toLowerCase();
+  if (!trimmed.includes('@')) {
+    throw new Error('재설정 메일은 실제 이메일 주소로 가입한 계정만 발송할 수 있습니다. 아래 [관리자에게 재설정 요청]을 이용해 주세요.');
+  }
+  await sendPasswordResetEmail(services.auth, trimmed);
+}
+
+export async function createPasswordResetRequest(idOrEmail, note = '') {
+  const services = getFirebaseServices();
+  if (!services) throw new Error('Firebase가 아직 연결되지 않았습니다.');
+  const displayId = String(idOrEmail || '').trim();
+  if (!displayId) throw new Error('아이디 또는 이메일을 입력해주세요.');
+  const colRef = collection(services.db, 'resetRequests');
+  await addDoc(colRef, {
+    displayId,
+    email: normalizeIdentifierToEmail(displayId),
+    note: String(note || '').trim().slice(0, 200),
+    status: 'pending',
+    createdAt: Date.now(),
+    serverCreatedAt: serverTimestamp(),
+  });
+}
+
+export function subscribePasswordResetRequests(onData, onError) {
+  const services = getFirebaseServices();
+  if (!services) return () => {};
+  const q = query(collection(services.db, 'resetRequests'), orderBy('createdAt', 'desc'));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      onData(list);
+    },
+    (err) => {
+      if (onError) onError(err);
+    }
+  );
+}
+
+export async function updatePasswordResetRequest(reqId, patch) {
+  const services = getFirebaseServices();
+  if (!services || !reqId) return;
+  const ref = doc(services.db, 'resetRequests', reqId);
+  await updateDoc(ref, { ...patch, updatedAt: Date.now() });
+}
+
+export async function deletePasswordResetRequest(reqId) {
+  const services = getFirebaseServices();
+  if (!services || !reqId) return;
+  const ref = doc(services.db, 'resetRequests', reqId);
+  await deleteDoc(ref);
 }
 
 export function translateFirebaseAuthError(err) {

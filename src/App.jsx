@@ -9,6 +9,7 @@ import {
   Trophy,
   Timer,
   Users,
+  ShieldCheck,
 } from 'lucide-react';
 import Header from './components/Header.jsx';
 import CommentCard from './components/CommentCard.jsx';
@@ -18,8 +19,10 @@ import RewardsPanel from './components/RewardsPanel.jsx';
 import Timetable from './components/Timetable.jsx';
 import HundredDayGrid from './components/HundredDayGrid.jsx';
 import RankingPanel from './components/RankingPanel.jsx';
+import AdminPanel from './components/AdminPanel.jsx';
 import QuickStartModal from './components/QuickStartModal.jsx';
 import AuthModal from './components/AuthModal.jsx';
+import { isAdminUser } from './config/admin.js';
 import {
   toDateKey,
   shiftDateKey,
@@ -41,6 +44,7 @@ import {
   subscribeUserPlanner,
   publishPublicProfile,
   subscribePublicProfiles,
+  subscribePasswordResetRequests,
   displayIdFromEmail,
 } from './services/firebase.js';
 import {
@@ -97,6 +101,8 @@ export default function App() {
   const [syncStatus, setSyncStatus] = useState('local'); // 'local' | 'syncing' | 'synced'
   const [publicProfiles, setPublicProfiles] = useState([]);
   const [rankingPermError, setRankingPermError] = useState(false);
+  const [resetRequests, setResetRequests] = useState([]);
+  const [resetPermError, setResetPermError] = useState(false);
   const applyingRemoteRef = useRef(false);
   const syncTimeoutRef = useRef(null);
 
@@ -162,6 +168,8 @@ export default function App() {
     if (!user || !isFirebaseConfigured()) {
       setPublicProfiles([]);
       setRankingPermError(false);
+      setResetRequests([]);
+      setResetPermError(false);
       return undefined;
     }
     let cancelled = false;
@@ -220,10 +228,29 @@ export default function App() {
       }
     );
 
+    let unsubResets = () => {};
+    if (isAdminUser(user)) {
+      unsubResets = subscribePasswordResetRequests(
+        (list) => {
+          if (!cancelled) {
+            setResetRequests(list);
+            setResetPermError(false);
+          }
+        },
+        () => {
+          if (!cancelled) setResetPermError(true);
+        }
+      );
+    } else {
+      setResetRequests([]);
+      setResetPermError(false);
+    }
+
     return () => {
       cancelled = true;
       unsubSnap && unsubSnap();
       unsubProfiles && unsubProfiles();
+      unsubResets && unsubResets();
     };
   }, [user, configVersion, buildPublicSummary]);
 
@@ -537,10 +564,12 @@ export default function App() {
   };
 
   const userDisplayId = user ? displayIdFromEmail(user.email) : '';
+  const isAdmin = isAdminUser(user);
   const showHundred = activeTab === 'hundred';
   const showRanking = activeTab === 'ranking';
-  const showLeftColumn = !showHundred && !showRanking && (!isMobile || activeTab === 'planner');
-  const showRightColumn = !showHundred && !showRanking && (!isMobile || activeTab === 'timetable');
+  const showAdmin = isAdmin && activeTab === 'admin';
+  const showLeftColumn = !showHundred && !showRanking && !showAdmin && (!isMobile || activeTab === 'planner');
+  const showRightColumn = !showHundred && !showRanking && !showAdmin && (!isMobile || activeTab === 'timetable');
   const timerActive = timerState.mode !== 'idle';
 
   return (
@@ -566,7 +595,7 @@ export default function App() {
         <nav className="desktop-tabs" aria-label="화면 전환">
           <button
             type="button"
-            className={`tab-pill ${!showHundred && !showRanking ? 'active' : ''}`}
+            className={`tab-pill ${!showHundred && !showRanking && !showAdmin ? 'active' : ''}`}
             onClick={() => setActiveTab('planner')}
           >
             <LayoutGrid size={15} />
@@ -589,9 +618,32 @@ export default function App() {
             <Users size={15} />
             순위 / 친구
           </button>
+          {isAdmin && (
+            <button
+              type="button"
+              className={`tab-pill ${showAdmin ? 'active' : ''}`}
+              onClick={() => setActiveTab('admin')}
+            >
+              <ShieldCheck size={15} />
+              관리자
+              {resetRequests.filter((r) => r.status !== 'done').length > 0 && (
+                <span className="tab-badge">
+                  {resetRequests.filter((r) => r.status !== 'done').length}
+                </span>
+              )}
+            </button>
+          )}
         </nav>
 
-        {showRanking ? (
+        {showAdmin ? (
+          <div style={{ marginTop: isMobile ? 14 : 0 }}>
+            <AdminPanel
+              profiles={publicProfiles}
+              resetRequests={resetRequests}
+              permError={resetPermError}
+            />
+          </div>
+        ) : showRanking ? (
           <div style={{ marginTop: isMobile ? 14 : 0 }}>
             <RankingPanel
               profiles={publicProfiles}
@@ -728,7 +780,11 @@ export default function App() {
       )}
 
       {/* Mobile Bottom Navigation */}
-      <nav className="mobile-bottom-nav" aria-label="모바일 하단 메뉴">
+      <nav
+        className="mobile-bottom-nav"
+        aria-label="모바일 하단 메뉴"
+        style={isAdmin ? { gridTemplateColumns: 'repeat(5, 1fr)' } : undefined}
+      >
         <button
           type="button"
           className={`mobile-nav-btn ${activeTab === 'planner' ? 'active' : ''}`}
@@ -761,6 +817,16 @@ export default function App() {
           <Users size={18} />
           순위
         </button>
+        {isAdmin && (
+          <button
+            type="button"
+            className={`mobile-nav-btn ${showAdmin ? 'active' : ''}`}
+            onClick={() => setActiveTab('admin')}
+          >
+            <ShieldCheck size={18} />
+            관리자
+          </button>
+        )}
       </nav>
 
       <QuickStartModal
