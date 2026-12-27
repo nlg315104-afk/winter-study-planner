@@ -10,6 +10,7 @@ import {
   Play,
   Square,
   Calendar,
+  Users,
 } from 'lucide-react';
 import { THEME_PRESETS } from '../data/themes.js';
 import {
@@ -36,6 +37,7 @@ export default function Header({
   onOpenAuthModal,
   syncStatus,
   userDisplayId,
+  totalUsersCount = 0,
 }) {
   const [themeOpen, setThemeOpen] = useState(false);
   const [ddayOpen, setDdayOpen] = useState(false);
@@ -165,6 +167,12 @@ export default function Header({
           </div>
 
           <div className="header-actions">
+            {totalUsersCount > 0 && (
+              <div className="stat-chip" title="총 가입자 수">
+                <Users size={13} style={{ color: 'var(--accent-text)' }} />
+                <span className="tabular">{totalUsersCount}명</span>
+              </div>
+            )}
             <div className="stat-chip streak" title="하루 목표 달성 연속일">
               <Flame size={14} />
               <span className="tabular">{stats.streak}일</span>

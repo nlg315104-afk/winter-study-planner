@@ -612,6 +612,7 @@ export default function App() {
         onOpenAuthModal={() => setAuthModalOpen(true)}
         syncStatus={syncStatus}
         userDisplayId={userDisplayId}
+        totalUsersCount={publicProfiles.length}
       />
 
       {appConfig?.noticeEnabled && appConfig?.noticeText && (

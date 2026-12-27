@@ -343,8 +343,8 @@ export default function RankingPanel({
           <Trophy size={18} style={{ color: 'var(--accent-text)' }} />
           <span className="section-label">RANKING · 순위표</span>
         </div>
-        <span className="section-sub tabular">
-          {boardTab === 'friends' ? `내 친구 ${friendUids.length}명` : `전체 ${profiles?.length || 0}명`}
+        <span className="section-sub tabular" style={{ fontWeight: 700, color: 'var(--text)' }}>
+          {boardTab === 'friends' ? `내 친구 ${friendUids.length}명 · ` : ''}총 가입자 {profiles?.length || 0}명
         </span>
       </div>
 

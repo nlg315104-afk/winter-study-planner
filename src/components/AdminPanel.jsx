@@ -496,9 +496,10 @@ export default function AdminPanel({
       {/* Header */}
       <section className="card" style={{ marginBottom: 14 }}>
         <div className="card-header" style={{ marginBottom: 10 }}>
-          <div className="card-title-group">
+          <div className="card-title-group" style={{ flexWrap: 'wrap' }}>
             <ShieldCheck size={18} style={{ color: 'var(--accent-text)' }} />
             <span className="section-label">ADMIN · 관리자 전체 편집 센터</span>
+            <span className="quote-no tabular">총 가입자 {profiles?.length || 0}명</span>
           </div>
           <a
             href="https://console.firebase.google.com/project/study-planner-5cf67/authentication/users"
